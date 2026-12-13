@@ -1,0 +1,14 @@
+{
+  "name": "diraneyya",
+  "description": "Claude Code mods by Orwa Diraneyya.",
+  "owner": {
+    "name": "Orwa Diraneyya"
+  },
+  "plugins": [
+    {
+      "name": "unscroll",
+      "source": "./",
+      "description": "Lets a Claude Code session keep important context on screen: panes beside the chat, pages, the status line."
+    }
+  ]
+}
