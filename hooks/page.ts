@@ -4,7 +4,7 @@
 // and starts the model's turn, as a pane press does. The model never writes
 // page code: it passes data, and this template draws it.
 
-import type { Field } from '../types'
+import type { Field, HeadlineView } from '../types'
 
 export type PageData = {
   pageId: string
@@ -13,7 +13,7 @@ export type PageData = {
   fields: Field[]
   actions: string[]
   revision: number
-  headlines?: { text: string; detail?: string }[]
+  headlines?: { text: string; detail?: string; view?: HeadlineView }[]
   /** Republished on close: the session no longer reads presses. */
   closed?: boolean
 }
@@ -33,15 +33,18 @@ export const pageHtml = (data: PageData) => `<title>${escapeHtml(data.title)}</t
 :root {
   --bg: #f6f7f5; --surface: #ffffff; --fg: #1d2421; --muted: #5d6963; --line: #d5dbd7;
   --accent: #1f6b57; --accent-fg: #ffffff; --chosen: #e3efe9; --ok: #1f6b57; --warn: #8a4b12;
+  --add: #dff3e4; --del: #fbe3e1; --hunk: #eef1ef;
   --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #121614; --surface: #1a201d; --fg: #e4ebe7; --muted: #98a59e; --line: #2e3833;
-  --accent: #5fbf9f; --accent-fg: #0d1210; --chosen: #22302a; --ok: #5fbf9f; --warn: #e0a467; color-scheme: dark } }
+  --accent: #5fbf9f; --accent-fg: #0d1210; --chosen: #22302a; --ok: #5fbf9f; --warn: #e0a467;
+  --add: #17362a; --del: #40201f; --hunk: #222a26; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #121614; --surface: #1a201d; --fg: #e4ebe7; --muted: #98a59e; --line: #2e3833;
-  --accent: #5fbf9f; --accent-fg: #0d1210; --chosen: #22302a; --ok: #5fbf9f; --warn: #e0a467; color-scheme: dark }
+  --accent: #5fbf9f; --accent-fg: #0d1210; --chosen: #22302a; --ok: #5fbf9f; --warn: #e0a467;
+  --add: #17362a; --del: #40201f; --hunk: #222a26; color-scheme: dark }
 body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--sans); }
 main { max-width: 40rem; margin: 0 auto; padding-block: 28px 40px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -79,6 +82,12 @@ textarea { font: inherit; color: var(--fg); background: var(--surface); border: 
 .headlines details, .headlines .plain { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
 .headlines summary { cursor: pointer; font-weight: 500; }
 .headlines details p { margin: 8px 0 0; color: var(--muted); }
+/* A headline's file or change: its own scroller, so a long line never widens the page. */
+.view-label { margin: 10px 0 4px; font: 12px/1.4 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.view { margin: 0; overflow-x: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 0; font: 12px/1.5 var(--mono); }
+.view span { display: block; white-space: pre; padding: 0 10px; min-width: max-content; }
+.view .add { background: var(--add); } .view .del { background: var(--del); } .view .hunk { background: var(--hunk); color: var(--muted); }
+.view .no { color: var(--muted); user-select: none; }
 </style>
 <script type="application/json" id="unscroll-data">${embed(data)}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
@@ -113,13 +122,39 @@ textarea { font: inherit; color: var(--fg); background: var(--surface); border: 
 
   const list = $('headlines')
   for (const h of data.headlines || []) {
-    if (h.detail) {
+    if (h.detail || h.view) {
       const d = document.createElement('details')
       const sum = document.createElement('summary')
       sum.textContent = h.text
-      const p = document.createElement('p')
-      p.textContent = h.detail
-      d.append(sum, p)
+      d.append(sum)
+      if (h.detail) {
+        const p = document.createElement('p')
+        p.textContent = h.detail
+        d.append(p)
+      }
+      if (h.view) {
+        const label = document.createElement('div')
+        label.className = 'view-label'
+        label.textContent = h.view.label + ' · ' + h.view.count + ' lines'
+        const pre = document.createElement('pre')
+        pre.className = 'view'
+        const lines = h.view.source.split('\\n')
+        const width = String((h.view.startLine || 1) + lines.length).length
+        lines.forEach((line, i) => {
+          const row = document.createElement('span')
+          if (h.view.format === 'diff') {
+            row.className = line.startsWith('@@') ? 'hunk' : line[0] === '+' ? 'add' : line[0] === '-' ? 'del' : ''
+            row.textContent = line || ' '
+          } else {
+            const no = document.createElement('span')
+            no.className = 'no'; no.style.display = 'inline'; no.style.padding = '0'
+            no.textContent = String((h.view.startLine || 1) + i).padStart(width) + '  '
+            row.append(no, line || ' ')
+          }
+          pre.append(row)
+        })
+        d.append(label, pre)
+      }
       list.append(d)
     } else {
       const div = document.createElement('div')

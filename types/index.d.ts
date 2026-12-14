@@ -1,5 +1,6 @@
-// What unscroll keeps in the session's state, so a hot reload or a resume
-// finds the panes again.
+// What unscroll keeps in the session's state, so a hot reload finds the panes
+// again. The state ends with the process: for a resume, panes and pages are
+// also kept in the plugin's store (hooks/register.tsx, `keep`).
 
 /** One field of a pane's form: a pick among options, or free text. */
 export type Field = {
@@ -15,6 +16,28 @@ export type Headline = {
   text: string
   detail?: string
   anchor?: string
+  /** The file or change the headline carries, as the model gave it. */
+  ref?: HeadlineRef
+  /** That reference made into what is drawn. */
+  view?: HeadlineView
+}
+
+/** A file to show (`path`, `lines` like "26-40"), or a change: two commits and
+ *  a path; a before text against the file at `path`; or before and after texts. */
+export type HeadlineRef = {
+  file?: { path: string; lines?: string }
+  diff?: { path?: string; commits?: string; before?: string; after?: string }
+}
+
+/** Source lines from `startLine`, or unified-diff hunks; `label` is what a
+ *  press copies ("path:line"), `count` the lines drawn. */
+export type HeadlineView = {
+  format: 'source' | 'diff'
+  source: string
+  startLine?: number
+  path?: string
+  label: string
+  count: number
 }
 
 /** A pane as the model last showed it, with what the person has filled in. */
@@ -28,6 +51,8 @@ export type PaneDoc = {
   headlines?: Headline[]
   /** Which headlines the person has expanded, by index. */
   expanded?: number[]
+  /** Which links of the body show their address, by index. */
+  links?: number[]
   /** The action last pressed on this revision; a new `show` clears it. */
   answered?: string
 }
@@ -42,9 +67,23 @@ export type PageDoc = {
   markdown: string
   fields: Field[]
   actions: string[]
-  headlines?: { text: string; detail?: string }[]
+  headlines?: { text: string; detail?: string; view?: HeadlineView }[]
   /** When it was first published (ms since the epoch), for the check interval. */
   publishedAt?: number
+}
+
+/** The digs of a session: side conversations on one headline each. */
+export type DigState = {
+  /** Every dig agent started, by agent id: their replies stay out of the main conversation. */
+  ids: string[]
+  /** What the main session is told with the person's next message. */
+  notes: string[]
+  /** A dig whose brief is being written, or is written and waits for "open the dig"; no agent yet. */
+  preparing?: { pane: string; headline: string; brief?: string }
+  /** The dig in progress. */
+  open?: { agentId: string; pane: string; headline: string; carry?: string }
+  /** A dig the person left before it held a handover: the agent was asked for one. */
+  awaiting?: { agentId: string; headline: string; file?: string }
 }
 
 declare module 'claude-code' {
@@ -58,6 +97,13 @@ declare module 'claude-code' {
       waiting: Shaped<string[]>
       /** Text being typed into fields, by "<pane>/<field>"; never drawn from. */
       typing: Shaped<Record<string, string>>
+      /** Whether the band offers to rebuild the panes from the conversation. */
+      offer: Shaped<boolean>
+      digs: Shaped<DigState>
+      /** What the viewer pane shows: one headline's file or diff. */
+      viewer: Shaped<(HeadlineView & { title: string }) | null>
+      /** Per view, the last reply's start while it is off screen ('' when not). */
+      tops: Shaped<Record<string, string>>
       /** Whether the guide has ridden a message as context this session. */
       guideSent: Shaped<boolean>
     }

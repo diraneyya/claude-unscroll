@@ -20,6 +20,40 @@ When the content is too large for a pane, or you will answer away from the termi
 
 In a terminal under 144 columns, Claude Code does not draw a pane you did not ask for. unscroll then shows a **show** button above the prompt. Press it, or type `/unscroll`, to bring the pane up. Widening the terminal also works.
 
+## Tabs, links and what is in front
+
+With several panes open, each tab reads the pane's id and how many headlines it holds (`asks 7`); the full title is the pane's first line. The pane that waits for your answer is kept in front. A link in a pane is a `⧉` button: a press copies the address and shows it under the button.
+
+## Digging into one point
+
+A headline can say only so much. Open one and press **⤷ dig into this**: unscroll has the session write a brief of that one point, and a line above the prompt then offers **open the dig**. That opens a side conversation in the chat area with a separate agent that knows the point, says in a few lines what it is about, and waits for your questions. It can read files and run git's reading commands (`diff`, `show`, `log`, `status`, `blame`, `ls-files`) and nothing else: it has no editing tools, and `hooks/dig-guard.sh` refuses any other shell command.
+
+As soon as you reach a conclusion, or ask the agent to help you word one, it keeps a handover: a block headed "For the main session:", written in your voice and rewritten as the conversation goes on. The line above the prompt shows what the dig **carries back**. **← back** returns you to the main conversation and puts the whole handover in the prompt box as a draft, which you edit or not and send yourself. If you leave before a handover exists, the agent writes one from the conversation and it arrives in the prompt box a moment later. The dig's whole conversation is saved to a file named in the draft's first line, so the main session can read it and nothing said in a dig is lost. Each reply of the dig leaves the line "Prompt dropped by a hook" in the main chat; that is the dig's reply being kept out of it.
+
+## Files and changes to review
+
+A headline can carry a file excerpt or a change. Open the headline and it is drawn under it, with line numbers or as a coloured diff; a press on `⧉ path:line` copies that. Past ten lines a `▤ view diff` button opens it in a viewer tab that has the pane to itself. On a page the same is drawn in the browser, each in its own sideways scroller, so it reads on a phone.
+
+Claude passes references, not pasted code: a path and lines; two commits and a path (unscroll runs `git diff` itself); a before text to compare with the file as it is when you open the headline; or, when no file holds them, the before and after texts. A dig started on such a headline is pointed at the same file or change.
+
+## Top of reply
+
+After a long reply you are at its bottom. While the reply's first line is out of view, a **↑ top of reply** button sits above the prompt; a press jumps there. It works in the main conversation and in a dig.
+
+## Resuming a session, and a conversation that started without unscroll
+
+Panes and pages are saved per session, so `claude --resume` brings them back as they were. A `/clear` takes the panes away with the conversation; resuming that conversation later brings them back.
+
+When unscroll loads into a conversation that is already under way and never used it, one line above the prompt offers to **rebuild**: Claude rereads the whole conversation and builds the panes from it. The offer lasts until your next message. `/unscroll rebuild` does the same at any time, and also throws away panes that have gone stale. The first time in a session, the request is put in the prompt box for you to send with Enter, because Claude Code hands a newly loaded mod's tools to Claude only with a message of yours.
+
+## Session vitals
+
+With each of your messages unscroll gives Claude the session's vitals: how full the context window is, your plan's usage limits and when they reset, the session's age, and its usage priced at API rates. Nothing is hard-wired to them. Claude decides when one deserves your attention, by how urgent it is, and where, by the room there is: the status line, a toast, a question in the pane, or the chat.
+
+## On the phone
+
+The Claude phone app, reaching a session by remote control, shows the chat only: no panes, no status line, no buttons. unscroll sees that a message came in that way and tells Claude, which then says what you need in the chat or publishes a page (pages open in the phone's browser). Panes already open are there when you are back at the terminal.
+
 ## Install
 
 At the prompt of a Claude Code session:
