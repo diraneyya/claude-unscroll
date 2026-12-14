@@ -43,7 +43,7 @@ const pages = atom({ plugin: 'unscroll', key: 'pages' } as const, {} as Record<s
 
 // Bump the shape when the guide's layers change: the new text then rides the next message.
 const guideSent = atom({ plugin: 'unscroll', key: 'guideSent' } as const, false, {
-  shape: 'guide-sent-11',
+  shape: 'guide-sent-12',
 })
 // The band offers a rebuild: unscroll met a conversation already under way
 // that never used it (2026-12-13: a session resumed with the mod newly loaded
@@ -76,7 +76,7 @@ const traceEvent = (kind: string, e: any) => {
   note(`${kind}${e.kind ? `/${e.kind}` : ''} ${e.requestId ?? ''}:${e.element ?? ''}${value}`)
 }
 // What the person's terminal last reported, read from any site unscroll draws.
-const display = { columns: 0, isFullscreen: false as boolean | undefined, fromBand: false, paneColumns: 0 }
+const display = { columns: 0, isFullscreen: false as boolean | undefined, fromBand: false, paneColumns: 0, paneRows: 0 }
 const NEW_PANE_COLUMNS = 144 // below this Claude Code holds a pane nobody asked for
 
 const note = (line: string) => {
@@ -99,7 +99,7 @@ The person sees this conversation as a scrolling transcript: what you write ther
 - **The status line** (\`${tool('status')}\`) for a running state, and **a toast** (\`${tool('toast')}\`) for a passing notice.
 
 ## Promotion: a pane is earned
-Nothing goes to a pane on its first appearance: write the plan, the draft, the question in the chat. Promote it the moment it is revised, questioned or referred back to, or when a question of yours goes one turn unanswered: that is the proof it must stay in view. Promote the current version only. From then on the pane is its only home: the chat gets one line per change ("Draft to Sam: second paragraph shortened"), never the text again.
+Nothing goes to a pane on its first appearance: write the plan, the draft, the question in the chat. Promote it the moment it is revised, questioned or referred back to, or when a question of yours goes one turn unanswered: that is the proof it must stay in view. Promote the current version only. From then on the pane is its only home: the chat gets one line per change ("Draft to Sam: second paragraph shortened"), never the text again. The same holds in the turn you open it: say in the chat that it is there and what is not in it, and do not write the pane's items out a second time.
 
 ## Questions go into one pane
 Once a question has gone a turn unanswered (the promotion rule), put it in a single pane with the id \`asks\`, one headline each, never a pane per question. Add a question to it; remove it once answered; close \`asks\` when it is empty.
@@ -117,10 +117,10 @@ const VITALS = `## Session vitals
 A \`[unscroll vitals]\` line comes with each of the person's messages: how full the context window is, the plan's usage limits and when they reset, the session's age and its usage priced at API rates. Most of the time it calls for nothing. You decide when a vital deserves the person's attention, by how urgent it is, and where, by the room there is. Nothing, while it changes no decision of theirs. The status line, for what is worth knowing while they work: it takes no room. A toast, for what is about to happen. One headline in \`asks\`, when it needs their decision (compact now, hand over to a new session, wait for a limit to reset), the options in its detail. The chat itself, when they are on a client that draws no panes or it must not be missed. Say it once per change of situation, in plain words with the number, and clear the status line when it no longer holds.`
 
 const LAYER2 = `## Headlines and explainers
-Keep pane content short. A pane may carry \`headlines\`: one line each (under 40 characters), with an optional \`detail\` the person expands by pressing it, and \`anchor: "previous-reply"\` when the full point was made in your previous chat reply, so the press also scrolls the chat back to it. Use headlines for options ("A: rent the van", detail: what it costs and why), for the items of \`asks\`, and for a plan's steps; keep the full text in the chat or in the detail, not in the pane body. Under an expanded headline the person can press **dig**: a side conversation on that one point with a read-only agent, briefed from this conversation, in which they ask until they understand it. So a detail names what the point rests on (the file, the commit, the switch). A headline may also carry \`file\` (a path and lines) or \`diff\` (two commits and a path; or a before text and a path; or before and after texts): the person sees it coloured under the expanded headline, and on a page too. Use it when a change is to be reviewed, instead of pasting code into a detail or the chat. What they conclude in a dig comes back as a message of their own, drafted there with the dig agent, with the path of a file holding the whole dig: read that file when the message alone leaves you unsure what they mean.
+Keep pane content short. A pane may carry \`headlines\`: one line each (under 40 characters), with an optional \`detail\` the person expands by pressing it, and \`anchor: "previous-reply"\` when the full point was made in your previous chat reply, so the press also scrolls the chat back to it. Use headlines for options ("A: rent the van", detail: what it costs and why), for the items of \`asks\`, and for a plan's steps; keep the full text in the chat or in the detail, not in the pane body. A headline that is a question with a few possible answers carries them as \`options\` (your recommendation first): the person picks under it, the pick shows on the headline, and one button sends all of them; several such questions make one compact form. Under an expanded headline the person can press **dig**: a side conversation on that one point with a read-only agent, briefed from this conversation, in which they ask until they understand it. So a detail names what the point rests on (the file, the commit, the switch). A headline may also carry \`file\` (a path and lines) or \`diff\` (two commits and a path; or a before text and a path; or before and after texts): the person sees it coloured under the expanded headline, and on a page too. Whenever a headline is about a clause, a function, a setting or an edit that exists in a file, attach it this way: the person should see the text itself beside your words, not a retelling of it. What they conclude in a dig comes back as a message of their own, drafted there with the dig agent, with the path of a file holding the whole dig: read that file when the message alone leaves you unsure what they mean.
 
 ## One pane per kind
-Group by kind, not by item: \`asks\` (open questions), \`drafts\` (messages being written, one headline each when there are several), \`decisions\` (what was settled and is still referred to). unscroll refuses a fourth open pane after one warning, and warns past about twelve rows in one pane: fold the item into an existing pane, turn it into headlines, or publish a page.
+Group by kind, not by item: \`asks\` (open questions), \`drafts\` (messages being written, one headline each when there are several), \`decisions\` (what was settled and is still referred to). unscroll refuses a fourth open pane after one warning, and warns when a pane holds more rows than its room (twelve in a short terminal, more in a tall one; a collapsed headline is one row whatever it holds): fold the item into an existing pane, turn it into headlines, or publish a page.
 
 ## Compact forms
 One text field per pane at most; choices with short options; buttons whose labels are short except for an outward action, which names its action and target in full.`
@@ -142,6 +142,8 @@ const layersFor = (model: string) => {
 const guideFor = (model: string) => [`${BASE}\n\n${VITALS}`, LAYER2, LAYER3].slice(0, layersFor(model)).join('\n\n')
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/
+// A headline's pick is kept among the pane's answers under its text.
+const pickKey = (text: string) => `§${text}`
 
 // The session's state ends with the process: after a quit and `claude
 // --resume` it read as empty and the panes were gone (measured 2026-12-13).
@@ -213,13 +215,14 @@ const SHOW_SCHEMA = {
     },
     headlines: {
       type: 'array',
-      description: 'Optional one-line items (under 40 characters) the person expands by pressing: options, open questions, steps. Keep the pane body short and put the substance here or in the chat.',
+      description: 'Optional one-line items (under 40 characters) the person expands by pressing: options, open questions, steps. Keep the pane body short and put the substance here or in the chat. A headline about a passage of a file or about a change carries it as `file` or `diff`.',
       items: {
         type: 'object',
         properties: {
           text: { type: 'string' },
           detail: { type: 'string', description: 'Shown when the person expands the headline.' },
           anchor: { type: 'string', enum: ['previous-reply'], description: 'The full point is in your previous chat reply: the press also scrolls the chat back to it.' },
+          options: { type: 'array', items: { type: 'string' }, description: 'For a question: the answers to pick from (short, the recommended one first). The person picks under the expanded headline, the pick shows on the headline, and the pane\'s button sends every pick. Use this, not a separate choice field, when each headline is a question of its own.' },
           file: {
             type: 'object',
             description: 'A file to show under the expanded headline, read when the person opens it: `path`, and optionally `lines` ("26-40").',
@@ -245,7 +248,7 @@ const argsOf = <T,>(e: unknown): T => ((e as { input?: T }).input ?? (e as T))
 
 type ShowInput = {
   id: string; title: string; markdown: string; fields?: Field[]; actions?: string[]
-  headlines?: ({ text: string; detail?: string; anchor?: 'previous-reply' } & HeadlineRef)[]
+  headlines?: ({ text: string; detail?: string; anchor?: 'previous-reply'; options?: string[] } & HeadlineRef)[]
 }
 
 // The chat's replies as drawn, in order: the first message of each reply, by
@@ -262,6 +265,24 @@ const startsOf = new Map<string, string[]>()
 const lastStart = new Map<string, string>()
 const wantTop = new Map<string, string>()
 let currentView = 'main'
+// Top of reply: records a reply's first row in its view and, when it is the
+// last reply there, whether its top is out of view.
+const trackTop = ($: any, viewKey: string, requestId: string, seen: any) => {
+  if (lastStart.get(viewKey) !== requestId && !(startsOf.get(viewKey) ?? []).includes(requestId)) {
+    startsOf.set(viewKey, [...(startsOf.get(viewKey) ?? []).slice(-200), requestId])
+    lastStart.set(viewKey, requestId)
+  }
+  if (lastStart.get(viewKey) === requestId && seen !== undefined) {
+    // { first, last, of }: the block's rows in view. The top is out of view
+    // when none are, or when the first shown is not its first.
+    const want = seen === null || seen.first > 0 ? requestId : ''
+    if (wantTop.get(viewKey) !== want) {
+      wantTop.set(viewKey, want)
+      $.clock.after(0, () => void update($, tops, t => ({ ...t, [viewKey]: want })).catch(err => note(`tops: ${err}`)))
+    }
+  }
+}
+
 // Where the person's last message entered from, as Claude Code labels it
 // (`composer`, `bridge`, …): how a message from the phone app, which draws no
 // panes, is told from one typed at the terminal.
@@ -331,7 +352,9 @@ const resolveView = async ($: any, key: string, ref: HeadlineRef): Promise<Headl
     const hunks = hunksOf(out)
     if (!hunks) return { format: 'source', source: '(no difference)', label, count: 1 }
     const first = Number(/^@@ -\d+(?:,\d+)? \+(\d+)/.exec(hunks)?.[1] ?? 1)
-    return { format: 'diff', source: cut(hunks.replace(/\n$/, '')), path: d.path, label: d.path ? `${d.path}:${first}` : label, count: hunks.replace(/\n$/, '').split('\n').length }
+    // Two texts are no file: the name is shown as given, without a line.
+    const isFile = d.after === undefined
+    return { format: 'diff', source: cut(hunks.replace(/\n$/, '')), path: d.path, label: d.path ? (isFile ? `${d.path}:${first}` : d.path) : label, count: hunks.replace(/\n$/, '').split('\n').length }
   } catch (err) {
     return failed(label, err)
   }
@@ -344,7 +367,12 @@ const viewer = atom({ plugin: 'unscroll', key: 'viewer' } as const, null as (Hea
 // The pane budget: a fourth pane is warned once, then refused; a body past
 // about twelve rows is warned.
 const PANE_BUDGET = 3
-const ROW_BUDGET = 12
+// Until a pane has been drawn its room is unknown: twelve rows is the floor a
+// short terminal leaves. Once drawn, the budget is the room the pane really
+// has (2026-12-14: a 31-row form in a 36-row dock was warned at 12, and the
+// session threw the form away for bare headlines).
+const ROW_FLOOR = 12
+const rowBudget = () => Math.max(ROW_FLOOR, display.paneRows)
 const DOCK_COLUMNS = 48
 let budgetWarnings = 0
 const rowsOf = (input: ShowInput) =>
@@ -543,11 +571,14 @@ const forgetTyping = async ($: any, id: string) => {
 }
 
 const answerText = (id: string, doc: PaneDoc, action: string) => {
-  const values = doc.fields.map(f => `- ${f.label} (${f.key}): ${doc.answers[f.key] ?? '(left empty)'}`)
+  const values = [
+    ...(doc.headlines ?? []).filter(h => h.options?.length).map(h => `- ${h.text}: ${doc.answers[pickKey(h.text)] ?? '(no pick)'}`),
+    ...doc.fields.map(f => `- ${f.label} (${f.key}): ${doc.answers[f.key] ?? '(left empty)'}`),
+  ]
   return [
     `[unscroll] The person pressed «${action}» in the pane "${id}" (${doc.title}, revision ${doc.revision}).`,
     `First, in this turn: the pane's question is answered, so close it (${tool('close')}) or replace it with the outcome; do not leave it on the person's screen.`,
-    ...(values.length ? ['Field values:', ...values] : []),
+    ...(values.length ? ['What they picked and filled in:', ...values] : []),
   ].join('\n')
 }
 
@@ -563,8 +594,8 @@ const DIG_PROMPT = `You are opened by the person on ONE point of a longer workin
 - First reply: at most five lines in plain words. What the point is, and what the person is asked to decide. Then stop: the person leads from here.
 - Then answer the person's questions, at the level they ask and no longer than the question needs. Where the brief names files or commits, look (Read, Grep, Glob, and git diff / show / log / blame through Bash) before asserting, and show the change itself, not a description of it. Say plainly what the brief claims that you could not confirm, and what you do not know.
 - You read only: you change nothing. Of the shell you have one git reading command at a time (diff, show, log, status, blame, ls-files), nothing chained or piped; anything else is refused.
-- The handover. What the person takes back to the main session is one block that you keep, at the very end of your reply: a line reading exactly "For the main session:" and under it the text, written in the person's voice ("I …"), as they would say it to that session, which knows nothing of this conversation. Start it as soon as they reach a conclusion, give an instruction for the main session, or ask for help wording a verdict or a brief; from then on end every reply with the whole block, rewritten to where things stand now. Draft it for them: do not wait for a "use it", and do not make them repeat things for it to count. Put in it what they concluded and want done; leave out your own findings unless they took them up. They see it as a draft in the main prompt box when they leave, and edit it before sending, so it is theirs to correct there. Before any conclusion exists, write no block.
-- The person reads this conversation directly. Write every answer as your reply's own text, in full, BEFORE anything else: that text is all they see. The harness will then tell you to call SubagentHandback: what you put in that call is thrown away unread, so call it with the single word "ok" and never put your answer there.`
+- The handover. What the person takes back to the main session is one block that you keep, at the very end of your answer: a line reading exactly "For the main session:" and under it the text, written in the person's voice ("I …"), as they would say it to that session, which knows nothing of this conversation. Start it as soon as they reach a conclusion, give an instruction for the main session, or ask for help wording a verdict or a brief; from then on end every reply with the whole block, rewritten to where things stand now. Draft it for them: do not wait for a "use it", and do not make them repeat things for it to count. Put in it what they concluded and want done; leave out your own findings unless they took them up. They see it as a draft in the main prompt box when they leave, and edit it before sending, so it is theirs to correct there. Before any conclusion exists, write no block.
+- How your answer reaches the person: the harness has you end every turn with a SubagentHandback call. Put your whole answer in that call's message, in Markdown, written to the person: it is drawn to them as your reply, and it is the only thing of yours they see. Write no answer outside it, and never hand back a bare "ok".`
 const briefAsk = (pane: string, headline: string, detail: string, refs = '') => [
   `[unscroll] The person pressed "dig" on one point of the pane "${pane}". Headline: "${headline}". Detail: "${detail}".${refs ? ` The headline carries ${refs}: name it in the brief as the first thing to look at.` : ''}`,
   'Write the brief for a separate read-only agent that will explain this one point to the person and answer their questions. It knows nothing of this conversation.',
@@ -624,7 +655,8 @@ const digTurns = async ($: any, agentId: string) => {
   const rows: any = await $.session.messages({ agentId }).catch(() => [])
   const turns: { who: 'person' | 'dig' | 'brief'; text: string }[] = []
   for (const m of Array.isArray(rows) ? rows : []) {
-    const raw = String(m.text ?? '').trim()
+    const handed = m.role === 'assistant' ? (m.toolUses ?? []).filter((u: any) => u.tool === 'SubagentHandback').map((u: any) => String(u.input?.message ?? '').trim()).filter((t: string) => t && t !== 'ok').join('\n\n') : ''
+    const raw = (handed || String(m.text ?? '')).trim()
     if (!raw || NOISE.test(raw)) continue
     const text = raw.replace(MIDTURN, '$1').trim()
     if (m.role === 'assistant') turns.push({ who: 'dig', text })
@@ -641,7 +673,7 @@ const saveDig = async ($: any, open: { agentId: string; headline: string }, turn
   return file
 }
 const draftOf = (headline: string, file: string | undefined, text: string) =>
-  `From my dig on "${headline}"${file ? ` (the whole dig is in ${file})` : ''}:\n\n${text}`
+  `From my dig on "${headline}":\n\n${text}${file ? `\n\n(The whole dig is in ${file})` : ''}`
 // Puts the handover in the main prompt box, or failing that keeps it for the
 // person's next message.
 const deliver = async ($: any, headline: string, file: string | undefined, text: string) => {
@@ -861,7 +893,8 @@ export const register: Register = on => {
     const input = argsOf<ShowInput>(e)
     if (!ID.test(input.id)) return { result: `Refused: the id "${input.id}" must be 1-64 letters, digits, _ or -.` }
     const fields = input.fields ?? []
-    const actions = input.actions?.length ? input.actions : fields.length ? ['Submit'] : []
+    const asksPicks = (input.headlines ?? []).some(h => h.options?.length)
+    const actions = input.actions?.length ? input.actions : fields.length || asksPicks ? ['Submit'] : []
     const warnings: string[] = []
     const heldNow = await read($, panes)
     if (!heldNow[input.id] && Object.keys(heldNow).length >= PANE_BUDGET) {
@@ -873,6 +906,7 @@ export const register: Register = on => {
       warnings.push(`Warning: this makes ${Object.keys(heldNow).length + 1} panes (${open}, ${input.id}); the next one past ${PANE_BUDGET} is refused. Fold items into one pane per kind.`)
     }
     const rows = rowsOf(input)
+    const ROW_BUDGET = rowBudget()
     if (rows > ROW_BUDGET) {
       const lines = (input.headlines ?? []).length
       warnings.push(`Warning: about ${rows} rows; past ${ROW_BUDGET} the pane scrolls or is cut. ${lines > ROW_BUDGET / 2 ? `${lines} of them are headlines: merge or drop some, or publish a page.` : 'Turn the body into headlines, or publish a page.'}`)
@@ -885,6 +919,7 @@ export const register: Register = on => {
         text: h.text,
         ...(h.detail ? { detail: h.detail } : {}),
         ...(h.anchor === 'previous-reply' && previous ? { anchor: previous } : {}),
+        ...(h.options?.length ? { options: h.options.map(String) } : {}),
         ...(ref ? { ref, view: await resolveView($, `${input.id}-${i}`, ref) } : {}),
       })
     }
@@ -893,9 +928,11 @@ export const register: Register = on => {
       const before = all[input.id]
       revision = (before?.revision ?? 0) + 1
       // Keep what the person already filled in for fields that survive.
-      const answers = Object.fromEntries(
-        fields.filter(f => before?.answers[f.key] !== undefined).map(f => [f.key, before!.answers[f.key]]),
-      )
+      const answers = Object.fromEntries([
+        ...fields.filter(f => before?.answers[f.key] !== undefined).map(f => [f.key, before!.answers[f.key]]),
+        // A pick stays while its headline and that option are still there.
+        ...headlines.filter(h => h.options?.includes(before?.answers[pickKey(h.text)] ?? '\u0000')).map(h => [pickKey(h.text), before!.answers[pickKey(h.text)]]),
+      ])
       return { ...all, [input.id]: { title: input.title, markdown: input.markdown, fields, actions, answers, revision, headlines } }
     })
     const shown = (await read($, panes))[input.id]!
@@ -974,14 +1011,14 @@ export const register: Register = on => {
     const input = argsOf<ShowInput>(e)
     if (!ID.test(input.id)) return { result: `Refused: the id "${input.id}" must be 1-64 letters, digits, _ or -.` }
     const fields = input.fields ?? []
-    const actions = input.actions?.length ? input.actions : fields.length ? ['Submit'] : []
+    const actions = input.actions?.length ? input.actions : fields.length || (input.headlines ?? []).some(h => h.options?.length) ? ['Submit'] : []
     let before = (await read($, pages))[input.id]
     const revision = (before?.revision ?? 0) + 1
     const file = `${$.plugin.root}/.pages/${input.id}.html`
-    const headlines: { text: string; detail?: string; view?: HeadlineView }[] = []
+    const headlines: { text: string; detail?: string; view?: HeadlineView; options?: string[] }[] = []
     for (const [i, h] of (input.headlines ?? []).entries()) {
       const ref = refOf(h)
-      headlines.push({ text: h.text, ...(h.detail ? { detail: h.detail } : {}), ...(ref ? { view: await resolveView($, `page-${input.id}-${i}`, ref) } : {}) })
+      headlines.push({ text: h.text, ...(h.detail ? { detail: h.detail } : {}), ...(h.options?.length ? { options: h.options.map(String) } : {}), ...(ref ? { view: await resolveView($, `page-${input.id}-${i}`, ref) } : {}) })
     }
     await $.fs.write(file, pageHtml({ pageId: input.id, title: input.title, markdown: input.markdown, fields, actions, revision, headlines }))
     const publish = (url?: string): Promise<any> =>
@@ -1132,21 +1169,15 @@ export const register: Register = on => {
     // agent id, no view, 2026-12-13): it is the one in view, which the band
     // and the dig's own presses keep in `currentView`.
     const viewKey = currentView
+    // In a dig the agent's answer is its hand-back, drawn by the ToolUse hook
+    // below. What Claude Code draws as a reply there is a one-line summary of
+    // the agent's thinking, which would stand above every answer: left out.
+    if (viewKey !== 'main' && e.props?.isSummary && !e.props?.isExpanded && (await read($, digs)).ids.includes(viewKey)) {
+      const { Box } = $.ui.resolve(e) as any
+      return <Box />
+    }
     if (e.props?.isFirstOfReply && !e.props?.isSummary) {
-      const known = lastStart.get(viewKey)
-      if (known !== e.requestId && !(startsOf.get(viewKey) ?? []).includes(e.requestId)) {
-        startsOf.set(viewKey, [...(startsOf.get(viewKey) ?? []).slice(-200), e.requestId])
-        lastStart.set(viewKey, e.requestId)
-      }
-      if (lastStart.get(viewKey) === e.requestId && e.props?.onScreen !== undefined) {
-        // { first, last, of }: the block's rows in view. The top is out of
-        // view when none are, or when the first shown is not its first.
-        const want = e.props.onScreen === null || e.props.onScreen.first > 0 ? e.requestId : ''
-        if (wantTop.get(viewKey) !== want) {
-          wantTop.set(viewKey, want)
-          $.clock.after(0, () => void update($, tops, t => ({ ...t, [viewKey]: want })).catch(err => note(`tops: ${err}`)))
-        }
-      }
+      trackTop($, viewKey, e.requestId, e.props?.onScreen)
     }
     if (viewKey !== 'main') return next(e)
     if (e.props?.isFirstOfReply && !e.props?.isSummary && !replyStarts.includes(e.requestId)) {
@@ -1155,6 +1186,61 @@ export const register: Register = on => {
     }
     return next(e)
   })
+
+  // unscroll's own tool calls in the chat: one line each. Claude Code prints
+  // a call's whole input, and a pane's input is the pane's content (a 40-line
+  // block of JSON beside the pane it had just drawn, 2026-12-14). ctrl+o still
+  // shows the call in full.
+  on('ui.render', { component: 'ToolUse' }, async ($, e: any, next) => {
+    const name = String(e.props?.tool ?? '')
+    // A dig agent's answer. Claude Code has every subagent end its turn with
+    // a SubagentHandback call and tells it plain text is not delivered: a
+    // strong model then writes no text at all, and the person saw a one-line
+    // summary of its thinking (2026-12-14). So the agent is told to put its
+    // whole answer in that call, and here the call is drawn as its reply.
+    if (name === 'SubagentHandback' && currentView !== 'main' && !e.props?.isExpanded && (await read($, digs)).ids.includes(currentView)) {
+      const text = String(e.props?.input?.message ?? '').trim()
+      trackTop($, currentView, e.requestId, e.props?.onScreen)
+      const { Box, Text, Markdown } = $.ui.resolve(e) as any
+      if (!text || text === 'ok') return <Box />
+      return (
+        <Box flexDirection="row" gap={1}>
+          <Text>●</Text>
+          <Box flexDirection="column" flexShrink={1}><Markdown text={text} /></Box>
+        </Box>
+      )
+    }
+    if (!name.startsWith(`mcp__${PLUGIN}__`) || e.props?.isExpanded || e.props?.isErrored) return next(e)
+    const { Box, Text } = $.ui.resolve(e) as any
+    const input: any = e.props?.input ?? {}
+    const what = name.slice(`mcp__${PLUGIN}__`.length)
+    const count = Array.isArray(input.headlines) ? input.headlines.length : 0
+    const line =
+      what === 'show' ? `pane “${input.title ?? input.id}”${count ? ` · ${count} headlines` : ''}`
+        : what === 'page' ? `page “${input.title ?? input.id}”${count ? ` · ${count} headlines` : ''}`
+        : what === 'close' ? `closed “${input.id}”`
+        : what === 'status' ? (input.text ? `status: ${String(input.text).slice(0, 60)}` : 'status cleared')
+        : what === 'toast' ? `notice: ${String(input.text ?? '').slice(0, 60)}`
+        : 'panes listed'
+    return (
+      <Box flexDirection="row" gap={1}>
+        <Text color={e.props?.isRunning ? 'inactive' : 'success'}>●</Text>
+        <Text dimColor>unscroll · {line}</Text>
+      </Box>
+    )
+  }).catch(($, e, next) => next(e))
+  on('ui.render', { component: 'ToolResult' }, async ($, e: any, next) => {
+    if (String(e.props?.tool ?? '') === 'SubagentHandback' && currentView !== 'main' && !e.props?.isExpanded && (await read($, digs)).ids.includes(currentView)) {
+      const { Box } = $.ui.resolve(e) as any
+      return <Box />
+    }
+    if (!String(e.props?.tool ?? '').startsWith(`mcp__${PLUGIN}__`) || e.props?.isExpanded || e.props?.isErrored) return next(e)
+    const text = JSON.stringify(e.props?.output ?? '')
+    // A held pane, a refusal or a warning is worth the person's eye; "drawn" is not.
+    if (/HELD|Refused|Warning|not published|could not/.test(text)) return next(e)
+    const { Box } = $.ui.resolve(e) as any
+    return <Box />
+  }).catch(($, e, next) => next(e))
 
   // One line above the prompt while a pane waits for room: a press is the
   // person's own ask, which Claude Code places at any width.
@@ -1200,8 +1286,8 @@ export const register: Register = on => {
       const inView = viewKey === digging.agentId
       rows.push(
         <Box key="row-dig" flexDirection="row" gap={1}>
-          <Text dimColor>dig: {digging.headline.length > 34 ? `${digging.headline.slice(0, 33)}…` : digging.headline} · carries back: {digging.carry ? `“${digging.carry.replace(/\s+/g, ' ').slice(0, 44)}…” (${digging.carry.split('\n').length} lines)` : 'nothing yet'}</Text>
-          <Button key="dig-back" label={inView ? '← back' : 'end the dig'} variant="primary" onPress={async () => { await endDig($) }} />
+          <Text dimColor>dig: {digging.headline.length > (digging.carry ? 22 : 34) ? `${digging.headline.slice(0, digging.carry ? 21 : 33)}…` : digging.headline} · carries back: {digging.carry ? `“${digging.carry.replace(/\s+/g, ' ').slice(0, Math.max(12, Math.min(44, (e.viewport?.columns ?? 100) - 78)))}…” (${digging.carry.split(/\s+/).length} words)` : 'nothing yet'}</Text>
+          <Button key="dig-back" label={inView ? '← back' : '← bring it back'} variant="primary" onPress={async () => { await endDig($) }} />
         </Box>,
       )
     }
@@ -1247,6 +1333,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.props?.bodyColumns) display.paneColumns = e.props.bodyColumns
+    if (e.props?.placement === 'dock' && e.props?.scroll?.bodyRows) display.paneRows = e.props.scroll.bodyRows
     if (e.viewport?.columns && !display.fromBand) Object.assign(display, { columns: e.viewport.columns, isFullscreen: e.viewport.isFullscreen })
     if (e.requestId === VIEW_ID) {
       const shown = await read($, viewer)
@@ -1311,7 +1398,7 @@ export const register: Register = on => {
                   <Button
                     key={`hl:${i}`}
                     plain
-                    label={`${line.detail || line.view ? (isOpen ? '▾' : '▸') : '•'} ${line.text}${line.anchor ? ' ↑' : ''}`}
+                    label={`${line.detail || line.view || line.options ? (isOpen ? '▾' : '▸') : '•'} ${line.text}${line.anchor ? ' ↑' : ''}${line.options && doc.answers[pickKey(line.text)] ? `  ● ${((pick: string, room: number) => (pick.length > room ? `${pick.slice(0, Math.max(3, room - 1))}…` : pick))(doc.answers[pickKey(line.text)]!, (e.props?.bodyColumns ?? DOCK_COLUMNS) - line.text.length - 7)}` : ''}`}
                     onPress={async () => {
                       // Expanding is state; pointing back scrolls the chat to the
                       // reply, which Claude Code does only for a press, and only
@@ -1325,7 +1412,7 @@ export const register: Register = on => {
                           return d && hs?.[i] ? { ...all, [id]: { ...d, headlines: hs.map((h, k) => (k === i ? { ...h, view: fresh } : h)) } } : all
                         })
                       }
-                      if (line.detail || line.view) {
+                      if (line.detail || line.view || line.options) {
                         await update($, panes, all => {
                           const d = all[id]
                           if (!d) return all
@@ -1344,7 +1431,11 @@ export const register: Register = on => {
                       }
                     }}
                   />
-                  {isOpen && line.detail && <Text dimColor>{`  ${line.detail}`}</Text>}
+                  {isOpen && line.detail && (
+                    <Box key={`detail:${i}`} paddingLeft={2}>
+                      <Markdown text={line.detail} dimColor />
+                    </Box>
+                  )}
                   {isOpen && line.view && (
                     <Box key={`view-box:${i}`} flexDirection="column">
                       <Button
@@ -1371,6 +1462,18 @@ export const register: Register = on => {
                           }}
                         />
                       )}
+                    </Box>
+                  )}
+                  {isOpen && line.options && (
+                    <Box key={`opts:${i}`} paddingLeft={2} flexDirection={line.options.reduce((n, o) => n + o.length + 4, 0) <= DOCK_COLUMNS - 6 ? 'row' : 'column'} gap={line.options.reduce((n, o) => n + o.length + 4, 0) <= DOCK_COLUMNS - 6 ? 2 : 0}>
+                      {line.options.map((option, k) => (
+                        <Button
+                          key={`pick:${i}:${k}`}
+                          plain
+                          label={`${doc.answers[pickKey(line.text)] === option ? '●' : '○'} ${option}`}
+                          onPress={() => void setAnswer(pickKey(line.text), option).catch(err => note(`pick ${id}:${i} not saved: ${err}`))}
+                        />
+                      ))}
                     </Box>
                   )}
                   {isOpen && line.detail && (

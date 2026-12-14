@@ -13,7 +13,7 @@ export type PageData = {
   fields: Field[]
   actions: string[]
   revision: number
-  headlines?: { text: string; detail?: string; view?: HeadlineView }[]
+  headlines?: { text: string; detail?: string; view?: HeadlineView; options?: string[] }[]
   /** Republished on close: the session no longer reads presses. */
   closed?: boolean
 }
@@ -122,7 +122,7 @@ textarea { font: inherit; color: var(--fg); background: var(--surface); border: 
 
   const list = $('headlines')
   for (const h of data.headlines || []) {
-    if (h.detail || h.view) {
+    if (h.detail || h.view || h.options) {
       const d = document.createElement('details')
       const sum = document.createElement('summary')
       sum.textContent = h.text
@@ -131,6 +131,22 @@ textarea { font: inherit; color: var(--fg); background: var(--surface); border: 
         const p = document.createElement('p')
         p.textContent = h.detail
         d.append(p)
+      }
+      if (h.options) {
+        const row = document.createElement('div')
+        row.className = 'options'; row.style.marginTop = '10px'
+        for (const option of h.options) {
+          const b = document.createElement('button')
+          b.type = 'button'; b.className = 'option'; b.textContent = option
+          b.setAttribute('aria-pressed', 'false')
+          b.addEventListener('click', () => {
+            answers[h.text] = option
+            sum.textContent = h.text + '  ●  ' + option
+            for (const other of row.children) other.setAttribute('aria-pressed', String(other === b))
+          })
+          row.append(b)
+        }
+        d.append(row)
       }
       if (h.view) {
         const label = document.createElement('div')
@@ -201,7 +217,7 @@ textarea { font: inherit; color: var(--fg); background: var(--surface); border: 
       form.append(wrap)
     }
   }
-  const actions = data.actions.length ? data.actions : (data.fields.length ? ['Submit'] : [])
+  const actions = data.actions.length ? data.actions : (data.fields.length || (data.headlines || []).some(h => h.options) ? ['Submit'] : [])
   if (actions.length) {
     const row = document.createElement('div')
     row.className = 'actions'

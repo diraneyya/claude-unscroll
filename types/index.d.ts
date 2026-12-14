@@ -16,6 +16,9 @@ export type Headline = {
   text: string
   detail?: string
   anchor?: string
+  /** For a question: the answers to pick from. The pick is in the pane's
+   *  `answers` under "§" + the headline's text. */
+  options?: string[]
   /** The file or change the headline carries, as the model gave it. */
   ref?: HeadlineRef
   /** That reference made into what is drawn. */
@@ -67,7 +70,7 @@ export type PageDoc = {
   markdown: string
   fields: Field[]
   actions: string[]
-  headlines?: { text: string; detail?: string; view?: HeadlineView }[]
+  headlines?: { text: string; detail?: string; view?: HeadlineView; options?: string[] }[]
   /** When it was first published (ms since the epoch), for the check interval. */
   publishedAt?: number
 }

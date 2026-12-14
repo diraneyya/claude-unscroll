@@ -4,6 +4,8 @@ claude-unscroll is a way for a Claude Code session to persist information in the
 
 In a long session the things you come back to scroll away: the draft being revised, the plan that changes with every follow-up, the questions waiting for your answer. unscroll gives Claude a pane beside the chat that stays on screen until it is closed. Claude puts there what you will revise, refer back to or answer, and keeps the chat for the answer to what you just asked. When something in a pane changes, the chat gets one line saying what changed.
 
+![A contract review with unscroll: open questions in a pane, a clause as a diff, a dig into one point, and its conclusion carried back](docs/demo.gif)
+
 ## Answering in a pane
 
 A pane can carry questions. A choice is a set of ○/● buttons. A text field is a box you type in. Buttons at the bottom send your answer: one press sends Claude the button's label and every field's value, as if you had typed it. The press is your reply, and your go for exactly what the label says. A button for anything outside the conversation names the action in full ("Send to Sam on Slack"), never "OK".
@@ -32,13 +34,17 @@ As soon as you reach a conclusion, or ask the agent to help you word one, it kee
 
 ## Files and changes to review
 
-A headline can carry a file excerpt or a change. Open the headline and it is drawn under it, with line numbers or as a coloured diff; a press on `⧉ path:line` copies that. Past ten lines a `▤ view diff` button opens it in a viewer tab that has the pane to itself. On a page the same is drawn in the browser, each in its own sideways scroller, so it reads on a phone.
+A headline that is a question can carry the answers to pick from: you pick under it, the pick shows on the headline, and the pane's button sends all of them. A headline can carry a file excerpt or a change. Open the headline and it is drawn under it, with line numbers or as a coloured diff; a press on `⧉ path:line` copies that. Past ten lines a `▤ view diff` button opens it in a viewer tab that has the pane to itself. On a page the same is drawn in the browser, each in its own sideways scroller, so it reads on a phone.
 
 Claude passes references, not pasted code: a path and lines; two commits and a path (unscroll runs `git diff` itself); a before text to compare with the file as it is when you open the headline; or, when no file holds them, the before and after texts. A dig started on such a headline is pointed at the same file or change.
 
 ## Top of reply
 
 After a long reply you are at its bottom. While the reply's first line is out of view, a **↑ top of reply** button sits above the prompt; a press jumps there. It works in the main conversation and in a dig.
+
+## By keyboard
+
+`ctrl+x tab` gives unscroll the keyboard: first the line above the prompt when it holds a button, and pressed again, the pane. `Tab` moves between the elements of one of them, `Enter` presses, `Esc` returns to the prompt.
 
 ## Resuming a session, and a conversation that started without unscroll
 
