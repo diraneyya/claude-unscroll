@@ -10,9 +10,20 @@ In a long session the things you come back to scroll away: the draft being revis
 
 A pane can carry questions. A choice is a set of ○/● buttons. A text field is a box you type in. Buttons at the bottom send your answer: one press sends Claude the button's label and every field's value, as if you had typed it. The press is your reply, and your go for exactly what the label says. A button for anything outside the conversation names the action in full ("Send to Sam on Slack"), never "OK".
 
-A pane can also hold short headlines. Press one to open its detail; one marked ↑ also scrolls the chat back to where the point was made (in Claude Code's fullscreen layout).
+A pane can also hold short headlines. Press one to open its detail; one marked ↑ also scrolls the chat back to where the point was made (in Claude Code's fullscreen layout). A headline can carry a text you are meant to use elsewhere, such as a prompt to paste, a command or a message, with a **copy** button that puts exactly that text on your clipboard.
+
+There are no fixed kinds of pane. Claude names the panes the conversation calls for and rewrites them when the conversation moves on.
 
 When a pane has served its purpose, Claude closes it. You can close any pane yourself. Claude is told, and does not put it straight back.
+
+## The check after each reply
+
+After each of Claude's replies, a small model (Haiku, on the session's own login) reads only that reply, your last message and what is on screen. It answers whether something was missed:
+- a question to you that is not on screen with a way to answer;
+- something you are meant to use, such as a prompt, a command or a message, that was only referred to;
+- a pane the reply has made out of date.
+
+Only then is the turn held once, and Claude fixes the screen without repeating its reply. A check takes one to three seconds and reads a few thousand tokens; it never sends the conversation. `/unscroll checks` lists what it found and held in this session. It does not run when you write from the phone.
 
 ## Pages
 
@@ -70,7 +81,7 @@ At the prompt of a Claude Code session:
 
 Answer `y` to add the marketplace, then pick a scope. From a shell: `claude plugin install unscroll --marketplace diraneyya/claude-unscroll`. It needs a Claude Code version with mods (hooks modules); it was built and tested on 2.1.312. Pages need a session signed in to claude.ai.
 
-Each of your messages carries two short lines for Claude: what is on your screen, and a one-line reminder of when to use a pane.
+Each of your messages carries a few short lines for Claude: what is on your screen, a one-line reminder that the screen is Claude's to keep, and the session's vitals. After each reply, the check above runs on your login.
 
 ## Developing
 

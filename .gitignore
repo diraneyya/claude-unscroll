@@ -4,3 +4,4 @@ tsconfig.json
 .pages/
 .tmp/
 .digs/
+.checks/

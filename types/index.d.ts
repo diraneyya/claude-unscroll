@@ -19,6 +19,8 @@ export type Headline = {
   /** For a question: the answers to pick from. The pick is in the pane's
    *  `answers` under "§" + the headline's text. */
   options?: string[]
+  /** A text the person is meant to use elsewhere; a button copies it. */
+  copy?: string
   /** The file or change the headline carries, as the model gave it. */
   ref?: HeadlineRef
   /** That reference made into what is drawn. */

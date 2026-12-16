@@ -43,7 +43,7 @@ const pages = atom({ plugin: 'unscroll', key: 'pages' } as const, {} as Record<s
 
 // Bump the shape when the guide's layers change: the new text then rides the next message.
 const guideSent = atom({ plugin: 'unscroll', key: 'guideSent' } as const, false, {
-  shape: 'guide-sent-12',
+  shape: 'guide-sent-screen-2',
 })
 // The band offers a rebuild: unscroll met a conversation already under way
 // that never used it (2026-12-13: a session resumed with the mod newly loaded
@@ -114,7 +114,7 @@ Close a pane as soon as it has served its purpose: answered, sent, agreed, super
 A pane can carry fields (a choice, a text box) and action buttons. A press reaches you as a message from unscroll with the label and every field's value: treat it as the person's reply. **A press is the person's go for exactly what its label says**, so a button for anything outside the conversation names the action and its target in full ("Send to Sam on Slack", never "OK"); act on it without asking again.`
 
 const VITALS = `## Session vitals
-A \`[unscroll vitals]\` line comes with each of the person's messages: how full the context window is, the plan's usage limits and when they reset, the session's age and its usage priced at API rates. Most of the time it calls for nothing. You decide when a vital deserves the person's attention, by how urgent it is, and where, by the room there is. Nothing, while it changes no decision of theirs. The status line, for what is worth knowing while they work: it takes no room. A toast, for what is about to happen. One headline in \`asks\`, when it needs their decision (compact now, hand over to a new session, wait for a limit to reset), the options in its detail. The chat itself, when they are on a client that draws no panes or it must not be missed. Say it once per change of situation, in plain words with the number, and clear the status line when it no longer holds.`
+A \`[unscroll vitals]\` line comes with each of the person's messages: how full the context window is, the plan's usage limits and when they reset, the session's age and its usage priced at API rates. Most of the time it calls for nothing. When the context window is filling up to where the work will have to move to a new session, say so on the status line early, well before the last moment, and put the hand-over itself on screen when it comes. You decide when a vital deserves the person's attention, by how urgent it is, and where, by the room there is. Nothing, while it changes no decision of theirs. The status line, for what is worth knowing while they work: it takes no room. A toast, for what is about to happen. One headline in \`asks\`, when it needs their decision (compact now, hand over to a new session, wait for a limit to reset), the options in its detail. The chat itself, when they are on a client that draws no panes or it must not be missed. Say it once per change of situation, in plain words with the number, and clear the status line when it no longer holds.`
 
 const LAYER2 = `## Headlines and explainers
 Keep pane content short. A pane may carry \`headlines\`: one line each (under 40 characters), with an optional \`detail\` the person expands by pressing it, and \`anchor: "previous-reply"\` when the full point was made in your previous chat reply, so the press also scrolls the chat back to it. Use headlines for options ("A: rent the van", detail: what it costs and why), for the items of \`asks\`, and for a plan's steps; keep the full text in the chat or in the detail, not in the pane body. A headline that is a question with a few possible answers carries them as \`options\` (your recommendation first): the person picks under it, the pick shows on the headline, and one button sends all of them; several such questions make one compact form. Under an expanded headline the person can press **dig**: a side conversation on that one point with a read-only agent, briefed from this conversation, in which they ask until they understand it. So a detail names what the point rests on (the file, the commit, the switch). A headline may also carry \`file\` (a path and lines) or \`diff\` (two commits and a path; or a before text and a path; or before and after texts): the person sees it coloured under the expanded headline, and on a page too. Whenever a headline is about a clause, a function, a setting or an edit that exists in a file, attach it this way: the person should see the text itself beside your words, not a retelling of it. What they conclude in a dig comes back as a message of their own, drafted there with the dig agent, with the path of a file holding the whole dig: read that file when the message alone leaves you unsure what they mean.
@@ -139,7 +139,25 @@ const layersFor = (model: string) => {
   if (m.includes('opus') || m.includes('fable')) return 3
   return 2
 }
-const guideFor = (model: string) => [`${BASE}\n\n${VITALS}`, LAYER2, LAYER3].slice(0, layersFor(model)).join('\n\n')
+const PASS_GUIDE = `# unscroll: the screen beside the chat
+
+The person reads this conversation as a scrolling chat: everything you write moves up and out of view, and a long reply buries what it holds. Beside the chat there is a screen of panes that stay. Keeping that screen right is part of every reply of yours, as much as the reply is. You are never asked for it: the person should not have to request a form of presentation, or ask what was on the clipboard, or ask what comes next.
+
+**When what should be on screen changes, call \`${tool('screen')}\` once** with the full set of panes that should be up now; a turn that changes nothing on screen needs no call. Look at what is up as critically as at what you are about to say: is each pane still true, still needed, still worded the way the conversation now speaks? When the framing has shifted, rewrite; when something is done or void, drop it. Nothing on screen is also an answer, when nothing needs to stay. After each of your replies a small check reads the reply and the screen; when it finds something asked of the person, or meant for them to use, that is not on screen, or a pane the reply has outdated, your turn is held once with what it found: fix the screen then, and do not repeat your reply.
+
+What the screen is for:
+- **It persists** what the chat carries away and the person will need again: where something being worked out stands, a text in its current version, a file or a change under discussion (attach the passage or the diff itself to the headline).
+- **It sets what is asked of the person apart from what is told to them.** Anything you need from them, a decision, a yes or no, a wording, a go, stands on screen in its own place with its answer one press away, and stays there until they have answered it. A question at the end of a long reply is buried: put it on screen. One question gets a pane of its own with its answers as buttons; several make one form (answers to pick on a headline, text boxes, as many as are needed, and a button whose label says what pressing does).
+- **Anything they are meant to use is on screen, never only referred to.** A prompt to paste, a command to run, a message to send: a headline with the text itself and \`copy\`, so one press puts it on their clipboard. "It is on your clipboard" and "it is in the file" are not enough.
+- **What comes next is on screen before they ask.** When the work reaches a point where the next move is theirs, the screen says what it is.
+- **It marks what is still open to discussion**, apart from what is settled, in the conversation's own terms. Do not carry an item from an older framing that they could no longer place: reword it with its context, or drop it.
+
+Invent the panes this conversation calls for and name them in its words; there are no fixed kinds. One or two is usual, three at most. Keep a headline short and put the substance in its detail. Keep an id while the pane is the same thing. A pane the person has started filling in stays until they send it.
+
+In the chat, do not write out what you put on screen a second time: say it is there. A \`[unscroll display]\` line with each of the person's messages tells you what is on screen and whether they can see it. A press on a button reaches you as a message with its label and what they picked or wrote: that is their reply, and their go for exactly what the label says, so a button for anything outside the conversation names the action and its target in full.
+
+When they are on a client that draws no panes (the display line says so), the chat carries all of this: set the question or the text apart at the end of your reply, alone, under one line saying what you need. For a long form, publish a page (\`${tool('page')}\`).`
+const guideFor = (_model: string) => `${PASS_GUIDE}\n\n${VITALS}`
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 // A headline's pick is kept among the pane's answers under its text.
@@ -222,6 +240,7 @@ const SHOW_SCHEMA = {
           text: { type: 'string' },
           detail: { type: 'string', description: 'Shown when the person expands the headline.' },
           anchor: { type: 'string', enum: ['previous-reply'], description: 'The full point is in your previous chat reply: the press also scrolls the chat back to it.' },
+          copy: { type: 'string', description: 'A text the person is meant to use elsewhere (a prompt to paste, a command, a message): a button under the headline puts exactly this on their clipboard.' },
           options: { type: 'array', items: { type: 'string' }, description: 'For a question: the answers to pick from (short, the recommended one first). The person picks under the expanded headline, the pick shows on the headline, and the pane\'s button sends every pick. Use this, not a separate choice field, when each headline is a question of its own.' },
           file: {
             type: 'object',
@@ -408,13 +427,15 @@ const raise = async ($: any, id: string) => {
   note(`raised ${id}: ${opened.isPlaced ? 'in front' : 'held'}`)
 }
 
+const isUnseen = (surfaces: readonly string[]) => lastOrigin === 'bridge' && surfaces.every(name => name === 'terminal')
+
 const displayState = async ($: any) => {
   const held = await read($, panes)
   const engine = new Map<string, any>((await $.ui.panes()).map((p: any) => [p.id, p]))
   const rows = Object.entries(held).map(([id, doc]) => {
     const p = engine.get(id)
     const where = !p?.isPlaced ? 'HELD, not drawn: the person cannot see it' : p.isShown ? 'drawn and shown' : 'drawn, but a background tab'
-    return `${id} (${doc.title}): ${where}`
+    return `${id} (${doc.title}${doc.headlines?.length ? `: ${doc.headlines.map(h => h.text).join(' | ').slice(0, 300)}` : ''}): ${where}`
   })
   // Beside a docked pane, every site's viewport is only the chat column (108
   // of 157, 2026-12-13): the terminal is that column plus the dock and its edge.
@@ -428,7 +449,7 @@ const displayState = async ($: any) => {
   // A message from a remote-control client is labelled `bridge`, one typed at
   // the terminal `composer` (both measured 2026-12-13, the bridge one from the
   // phone app). A remote client that is no attached surface draws nothing.
-  const unseen = lastOrigin === 'bridge' && surfaces.every(name => name === 'terminal')
+  const unseen = isUnseen(surfaces)
   const where = unseen ? ' THE PERSON WROTE THEIR LAST MESSAGE FROM A REMOTE CLIENT (the phone app or the like) THAT DRAWS NO PANES, NO STATUS LINE AND NO BUTTONS: whatever the pane list below says, they see only the chat. Put what they need in the chat itself, or publish a page; a pane already open is for when they are back at the terminal.' : ''
   return `[unscroll display] Surfaces attached: ${surfaces.length ? surfaces.join(', ') : 'none'}.${where} Terminal: ${width}. A new pane ${next}. Panes: ${rows.length ? rows.join('; ') : 'none'}.`
 }
@@ -475,7 +496,7 @@ const syncStatus = async ($: any) => {
 // The rule restated where the choice is made: the guide arrives once, and a
 // model with it far back in its context still answered in the chat what
 // belonged in a pane.
-const REMINDER = `[unscroll rule] Promote to a pane only what was questioned, revised or left unanswered; questions go into the one \`asks\` pane; close what is answered; only what is drawn and shown counts.`
+const REMINDER = `[unscroll] The screen is yours to keep (\`screen\`): what is asked of the person stands alone with its answer one press away; what they must use is on screen with copy; drop or reword what the conversation has left.`
 
 const POLL_MS = 5000
 
@@ -746,6 +767,230 @@ const askRebuild = async ($: any, later: boolean) => {
   return 'Claude rebuilds the panes from the whole conversation.'
 }
 
+// THE PRESENTATION PASS (an experiment, 2026-12-15). The author: the
+// premise of the mod is that he never asks for a form of presentation; the
+// session's judgement on surfaces was poor under a growing list of rules, the
+// kinds of pane were hard-wired against his word, and panes went stale when
+// the framing shifted. So the judgement moves out of the working session: after
+// each of its replies, one question is asked over the whole conversation (a
+// fork: the same model, the conversation from its cache, no tools), whose only
+// job is what should be on screen now. Its answer is the whole set of panes;
+// the mod applies it. Principles and no kinds; nothing is kept that it leaves out.
+const PASS_PROMPT = `[unscroll: the presentation pass] This is not the person speaking, and you are not continuing the work. Step outside the conversation above for one answer.
+
+The person reads this conversation as a scrolling chat: whatever was said moves up and out of view. Beside the chat there is room for panes that stay. You decide, now, what should be in that room. The working session does not do this; you do, after every reply.
+
+Judge from the person's seat. What will they need to look at again, answer, compare, or keep in mind over the next turns, that the chat will carry away? For example:
+- things that wait for their answer: make them answerable where they stand. A headline that is a question can carry the answers to pick from; a pane can carry text boxes (as many as are needed) and a button whose label says what pressing it does. Many answers at once make one form.
+- where something being worked out stands: what is settled, what is open, in the terms the conversation uses NOW. When the framing has shifted, rewrite it in the new framing; do not keep a pane that speaks the old one.
+- a text being revised, in its current version.
+- a file or a change being discussed: attach the passage or the diff itself to the headline.
+These are examples, not kinds. Invent the panes this conversation calls for, and name them in its own words. One or two panes is usual; three at most. Nothing at all is right when nothing needs to stay: do not fill the room for its own sake, and do not restate the last reply.
+
+Each time, look at what is on screen (given below) as critically as at the conversation: is each pane still true, still needed, still worded as the conversation now speaks? Keep what is, keep its id, change what is not, drop what is done. A pane the person has started filling in stays until they have sent it, unless it is void.
+
+Answer with one JSON object and nothing else:
+{"why": "<one sentence: what changed on screen and why, or why nothing>",
+ "same": true                      // when the screen should stay exactly as it is; then omit "panes"
+ "panes": [                        // otherwise the WHOLE set that should be on screen now; a pane left out is closed
+   {"id": "<short-id>", "title": "<in the conversation's words>", "markdown": "<one or two lines, or empty>",
+    "headlines": [{"text": "<under 40 characters>", "detail": "<the substance, Markdown>", "options": ["<answer>", "..."],
+                   "anchor": "previous-reply",        // only when the point is made in the reply just given
+                   "file": {"path": "...", "lines": "12-30"}, "diff": {"commits": "a..b", "path": "..."} or {"before": "...", "path": "..."} or {"before": "...", "after": "..."}}],
+    "fields": [{"key": "k", "label": "<what to write>", "kind": "text"}, {"key": "c", "label": "...", "kind": "choice", "options": ["..."]}],
+    "actions": ["<what pressing does>"]}],
+ "status": "<one short line worth knowing while they work, or empty>"}
+Every part of a pane but id and title is optional.`
+// Makes the screen what `want.panes` says: shows what is new or changed, leaves untouched what is the
+// same, closes what is left out. For the session's own `screen` call and for the fork pass.
+const applyScreen = async ($: any, want: any, by: 'model' | 'pass'): Promise<string> => {
+  const shown = await read($, panes)
+  const keepIds = new Set<string>()
+  for (const pane of want.panes.slice(0, PANE_BUDGET)) {
+    if (!pane?.id || !ID.test(String(pane.id)) || !pane.title) continue
+    keepIds.add(pane.id)
+    const before = shown[pane.id]
+    const next = { id: pane.id, title: String(pane.title), markdown: String(pane.markdown ?? ''), headlines: pane.headlines, fields: pane.fields, actions: pane.actions }
+    // Untouched content is not shown again: a new revision would clear what was pressed.
+    const isSame = before && JSON.stringify([before.title, before.markdown, (before.headlines ?? []).map(h => [h.text, h.detail, h.options, h.ref]), before.fields]) === JSON.stringify([next.title, next.markdown, (next.headlines ?? []).map((h: any) => [h.text, h.detail, h.options, refOf(h)]), next.fields ?? []])
+    if (!isSame) await doShow($, next as ShowInput, by).catch(err => note(`pass show ${pane.id}: ${err}`))
+  }
+  for (const id of Object.keys(shown)) {
+    if (keepIds.has(id)) continue
+    await update($, panes, all => Object.fromEntries(Object.entries(all).filter(([k]) => k !== id)))
+    await forgetTyping($, id)
+    await $.ui.close({ id }).catch(() => {})
+    await update($, waiting, list => list.filter(w => w !== id))
+  }
+  if (typeof want.status === 'string') modelStatus = want.status || undefined
+  await keep($)
+  await syncStatus($)
+  return [...keepIds].join(', ') || 'nothing on screen'
+}
+
+let passRun = 0
+// The turn under way has been held once by the check.
+let nudged = false
+const passLog: string[] = []
+const screenNow = async ($: any) => Object.entries(await read($, panes)).map(([id, d]) => ({
+  id, title: d.title, markdown: d.markdown,
+  headlines: (d.headlines ?? []).map(h => ({ text: h.text, ...(h.detail ? { detail: h.detail } : {}), ...(h.options ? { options: h.options, picked: d.answers[pickKey(h.text)] ?? null } : {}), ...(h.ref ?? {}) })),
+  fields: d.fields, actions: d.actions,
+  filledIn: Object.fromEntries(Object.entries(d.answers).filter(([k]) => !k.startsWith('§'))),
+  ...(d.answered ? { pressed: d.answered } : {}),
+}))
+
+// THE CHECK (2026-12-16). Making the working session reconsider the screen every turn cost a step that
+// re-reads the whole conversation (about $0.80 a prompt at 750k tokens, measured). Instead, after each reply a
+// small model reads only that reply, the person's last message and the screen, and names what was missed; the
+// turn is held only then. It runs on the session's own login and costs a small fraction of a step. Nothing runs
+// when the person wrote from a client that draws no panes.
+const CHECK_PROMPT = `You check one reply of an AI assistant working with a person in a terminal. The person reads the conversation as a scrolling chat: a long reply buries what it holds and moves out of view. Beside the chat there is a screen of panes that stay; the assistant keeps it. Your only job: say whether the screen, after this reply, fails the person in one of these ways.
+
+1. ASKED AND NOT ON SCREEN: the reply asks the person something or waits on them for it — a decision, a yes or no, a choice, a go, a wording, information only they have — and that ask is not on the screen with a way to answer. A question at the end of a long reply counts as buried. A purely rhetorical close ("anything else?", "shall I go on?", an offer they can ignore) does not count.
+2. REFERRED TO, NOT SHOWN: the reply says there is something the person is meant to use — a prompt to paste, a command to run, a message to send, a text on their clipboard or in a file for them — without showing the text itself in the reply or on the screen.
+3. SCREEN OUT OF DATE: a pane on the screen is answered, done, contradicted, or worded in a framing this reply has left.
+
+Judge only what is there. Most replies are fine: a report, an explanation, an answer to their question, work in progress with nothing waiting on them. Do not ask for a pane for its own sake.`
+const checkAsk = (asked: string, reply: string, screen: unknown[]) => `${CHECK_PROMPT}
+
+What the person last wrote:
+<<<
+${asked.slice(-4000)}
+>>>
+
+The reply:
+<<<
+${reply.slice(0, 30000)}
+>>>
+
+On screen now:
+${screen.length ? JSON.stringify(screen, null, 1) : 'No panes are open.'}
+
+Answer with one line of JSON and nothing else: {"ok": true} or {"ok": false, "missed": "<one sentence to the assistant naming exactly what to put on screen or fix, quoting the ask or the thing>"}`
+let lastAsked = ''
+type Checked = { missed?: string; ms: number; input?: number; output?: number; note?: string }
+const checkReply = async ($: any, reply: string): Promise<Checked> => {
+  const began = await $.clock.now()
+  const r: any = await $.model.complete({ model: 'haiku', prompt: checkAsk(lastAsked, reply, await screenNow($)), effort: 'low', maxTokens: 2000, timeoutMs: 20000 })
+  const ms = (await $.clock.now()) - began
+  const input = r.usage ? (r.usage.input_tokens ?? 0) + (r.usage.cache_read_input_tokens ?? 0) + (r.usage.cache_creation_input_tokens ?? 0) : undefined
+  const output = r.usage?.output_tokens
+  if (!r.isAnswered || !r.text) return { ms, input, output, note: r.reason ?? 'no answer' }
+  try {
+    const v = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))
+    return { ms, input, output, ...(v.ok === false && v.missed ? { missed: String(v.missed) } : {}) }
+  } catch {
+    return { ms, input, output, note: `unreadable: ${r.text.slice(0, 120)}` }
+  }
+}
+// Every check is logged: how often it held a turn, what it named, what it read. One file per session, in the mod's folder.
+const logCheck = async ($: any, row: Checked & { at: string; chars: number; held: boolean }) => {
+  const file = `${$.plugin.root}/.checks/${(await $.session.id()).slice(0, 8)}.jsonl`
+  const before = await $.fs.read(file).catch(() => '')
+  await $.fs.write(file, `${before}${JSON.stringify(row)}\n`).catch((err: unknown) => note(`check not logged: ${err}`))
+}
+const checkSummary = async ($: any) => {
+  const file = `${$.plugin.root}/.checks/${(await $.session.id()).slice(0, 8)}.jsonl`
+  const rows = String(await $.fs.read(file).catch(() => '')).split('\n').filter(Boolean).map(l => JSON.parse(l))
+  if (!rows.length) return 'No reply has been checked in this session yet.'
+  const held = rows.filter(r => r.held).length
+  const tokens = rows.reduce((s, r) => s + (r.input ?? 0) + (r.output ?? 0), 0)
+  const last = rows.slice(-8).map(r => `${new Date(r.at).toTimeString().slice(0, 5)} ${(r.ms / 1000).toFixed(1)}s ${r.held ? `HELD: ${r.missed}` : r.missed ? `found, not held: ${r.missed}` : 'fine'}${r.note ? ` (${r.note})` : ''}`)
+  return [`${rows.length} replies checked, ${held} held; ${Math.round(tokens / 1000)}k tokens read and written by the check. Log: ${file}`, ...last].join('\n')
+}
+
+const runPass = async ($: any, lastReply: string, aside = '') => {
+  const mine = ++passRun
+  const began = await $.clock.now()
+  const screen = await screenNow($)
+  const room = `The pane is about ${display.paneColumns || DOCK_COLUMNS} columns wide and ${display.paneRows || 20} rows high; a collapsed headline takes one row.`
+  const prompt = `${PASS_PROMPT}\n\n${aside}${room}\n\nThe reply the working session has just given (it is not yet in the conversation above):\n<<<\n${lastReply.slice(0, 30000)}\n>>>\n\nOn screen now:\n${JSON.stringify(screen, null, 1)}`
+  const r: any = await $.model.fork({ prompt }).catch((err: unknown) => ({ isAnswered: false, reason: String(err) }))
+  const took = Math.round(((await $.clock.now()) - began) / 100) / 10
+  const used = r.usage ? `read ${Math.round(((r.usage.cache_read_input_tokens ?? 0) + (r.usage.input_tokens ?? 0) + (r.usage.cache_creation_input_tokens ?? 0)) / 1000)}k (${Math.round((r.usage.cache_read_input_tokens ?? 0) / 1000)}k from cache), wrote ${r.usage.output_tokens ?? '?'}` : 'no usage reported'
+  const log = (line: string) => { passLog.push(`#${mine} ${took}s · ${used} · ${line}`); if (passLog.length > 12) passLog.shift() }
+  if (mine !== passRun) return log('dropped: the conversation moved on')
+  if (!r.isAnswered) return log(`no answer: ${r.reason}`)
+  await $.fs.write(`${$.plugin.root}/.tmp/pass-last.json`, String(r.text)).catch(() => {})
+  let want: any
+  try { want = JSON.parse(String(r.text).slice(String(r.text).indexOf('{'), String(r.text).lastIndexOf('}') + 1)) } catch { return log(`unreadable answer: ${String(r.text).slice(0, 120)}`) }
+  if (want.same || !Array.isArray(want.panes)) return log(`same · ${want.why ?? ''}`)
+  const up = await applyScreen($, want, 'pass')
+  log(`${up} · ${want.why ?? ''}`)
+}
+
+// What `show` does, for the model's own call and for the presentation pass.
+const doShow = async ($: any, input: ShowInput, by: 'model' | 'pass' = 'model'): Promise<string> => {
+  if (!ID.test(input.id)) return `Refused: the id "${input.id}" must be 1-64 letters, digits, _ or -.`
+  const fields = input.fields ?? []
+  const asksPicks = (input.headlines ?? []).some(h => h.options?.length)
+  const actions = input.actions?.length ? input.actions : fields.length || asksPicks ? ['Submit'] : []
+  const warnings: string[] = []
+  const heldNow = await read($, panes)
+  if (!heldNow[input.id] && Object.keys(heldNow).length >= PANE_BUDGET) {
+    budgetWarnings += 1
+    const open = Object.keys(heldNow).join(', ')
+    if (budgetWarnings > 1) {
+      return `Refused: ${Object.keys(heldNow).length} panes are open (${open}), past the budget of ${PANE_BUDGET}. Fold this into one of them (as a headline of \`asks\`, \`drafts\` or \`decisions\`), close one that is done, or publish a page.`
+    }
+    warnings.push(`Warning: this makes ${Object.keys(heldNow).length + 1} panes (${open}, ${input.id}); the next one past ${PANE_BUDGET} is refused. Fold items into one pane per kind.`)
+  }
+  const rows = rowsOf(input)
+  const ROW_BUDGET = rowBudget()
+  if (rows > ROW_BUDGET) {
+    const lines = (input.headlines ?? []).length
+    warnings.push(`Warning: about ${rows} rows; past ${ROW_BUDGET} the pane scrolls or is cut. ${lines > ROW_BUDGET / 2 ? `${lines} of them are headlines: merge or drop some, or publish a page.` : 'Turn the body into headlines, or publish a page.'}`)
+  }
+  const previous = by === 'pass' ? replyStarts.at(-1) : replyStarts[turnStart - 1]
+  const headlines: Headline[] = []
+  for (const [i, h] of (input.headlines ?? []).entries()) {
+    const ref = refOf(h)
+    headlines.push({
+      text: h.text,
+      ...(h.detail ? { detail: h.detail } : {}),
+      ...(h.anchor === 'previous-reply' && previous ? { anchor: previous } : {}),
+      ...(h.options?.length ? { options: h.options.map(String) } : {}),
+      ...(typeof (h as any).copy === 'string' && (h as any).copy ? { copy: String((h as any).copy) } : {}),
+      ...(ref ? { ref, view: await resolveView($, `${input.id}-${i}`, ref) } : {}),
+    })
+  }
+  let revision = 1
+  await update($, panes, all => {
+    const before = all[input.id]
+    revision = (before?.revision ?? 0) + 1
+    // Keep what the person already filled in for fields that survive.
+    const answers = Object.fromEntries([
+      ...fields.filter(f => before?.answers[f.key] !== undefined).map(f => [f.key, before!.answers[f.key]]),
+      // A pick stays while its headline and that option are still there.
+      ...headlines.filter(h => h.options?.includes(before?.answers[pickKey(h.text)] ?? '\u0000')).map(h => [pickKey(h.text), before!.answers[pickKey(h.text)]]),
+    ])
+    return { ...all, [input.id]: { title: input.title, markdown: input.markdown, fields, actions, answers, revision, headlines } }
+  })
+  const shown = (await read($, panes))[input.id]!
+  const opened = await $.ui.open({ id: input.id, title: tabOf(input.id, shown), columns: DOCK_COLUMNS })
+  await update($, waiting, list =>
+    opened.isPlaced ? list.filter(w => w !== input.id) : [...list.filter(w => w !== input.id), input.id],
+  )
+  // In front: the pane that waits for an answer. A new pane that holds no
+  // question takes the front as it opens, so the one that does is put back.
+  if (wantsAnswer(input.id, shown)) await raise($, input.id)
+  else if (!heldNow[input.id]) {
+    const others = Object.entries(await read($, panes)).filter(([id, doc]) => id !== input.id && wantsAnswer(id, doc)).map(([id]) => id)
+    const front = others.includes('asks') ? 'asks' : others[0]
+    if (front) await raise($, front)
+  }
+  await keep($)
+  const unseen = (await read($, waiting)).length
+  if (!opened.isPlaced && unseen > 1) warnings.push(`${unseen} panes are now held unseen: open no more until the person has brought them up; fold what is left into these.`)
+
+  await syncStatus($)
+
+  return `${opened.isPlaced
+      ? `Pane "${input.id}" is drawn, revision ${revision}.`
+      : `Pane "${input.id}" is HELD (revision ${revision}), not drawn: ${opened.reason}. The person sees a "show" button above the prompt and a status line saying so. Until it is drawn it has communicated nothing: say in one chat line what it holds and how to see it.`}${warnings.length ? `\n${warnings.join('\n')}` : ''}\n${await displayState($)}`
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.tool.register({
@@ -794,9 +1039,24 @@ export const register: Register = on => {
     }).catch((err: unknown) => note(`dig agent not registered: ${String(err).slice(0, 160)}`))
     // Presses saved on published pages reach the model like pane presses.
     $.clock.every(POLL_MS, () => void pollPages($))
+    await $.tool.register({
+      name: 'screen',
+      description: 'Set what is on screen beside the chat, as a whole: every pane that should be up now. A pane you leave out is closed; one whose content you repeat unchanged is left as it is. Call it when what should be on screen changes; "same": true only sets the status line.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          why: { type: 'string', description: 'One sentence: what changes on screen and why, or why nothing does.' },
+          same: { type: 'boolean', description: 'True when the screen should stay exactly as it is; then omit panes.' },
+          panes: { type: 'array', description: 'The whole set of panes that should be on screen now (three at most). Each as the show tool takes one.', items: SHOW_SCHEMA },
+          status: { type: 'string', description: 'One short line under the prompt worth knowing while they work; empty clears it.' },
+        },
+        required: ['why'],
+      },
+      isDeferred: false,
+    })
     await $.command.register({
       name: 'unscroll',
-      description: 'Bring the panes Claude is holding on screen (a narrow terminal holds them back until asked); "/unscroll rebuild" has Claude rebuild them from the whole conversation',
+      description: 'Bring the panes Claude is holding on screen (a narrow terminal holds them back until asked); "/unscroll rebuild" has Claude rebuild them from the whole conversation; "/unscroll checks" shows what the check after each reply found and what it cost',
     })
     // A reload finds the panes in the state; a resumed session finds them in
     // the store. Records unused for a month are dropped.
@@ -862,6 +1122,36 @@ export const register: Register = on => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
+  // The working session sets the screen itself (the author, 2026-12-15: "why cannot each turn reconsider the
+  // panes and update their framing and their content"); the check at the end of the turn holds it open
+  // once when something was missed.
+  on('tool.call', { tool: tool('screen') }, async ($, e) => {
+    const want = argsOf<any>(e)
+    if (want.same || !Array.isArray(want.panes)) {
+      if (typeof want.status === 'string') { modelStatus = want.status || undefined; await syncStatus($) }
+      passLog.push(`turn · same · ${want.why ?? ''}`)
+      return { result: `The screen stays as it is.\n${await displayState($)}` }
+    }
+    const up = await applyScreen($, want, 'model')
+    passLog.push(`turn · ${up} · ${want.why ?? ''}`)
+    if (passLog.length > 12) passLog.shift()
+    return { result: `On screen now: ${up}.\n${await displayState($)}` }
+  }).catch(($, e, next) => (next.called ? next(e) : { deny: `unscroll: the screen could not be set (${JSON.stringify(next.error).slice(0, 400)}).` }))
+  on('classic.Stop', async ($, e: any, next) => {
+    const result = await next(e)
+    if (e.agent_id || nudged || result?.block) return result
+    const reply = String(e.last_assistant_message ?? '').trim()
+    if (!reply) return result
+    const surfaces: string[] = await $.session.surfaces().then((list: readonly string[]) => [...list]).catch(() => [])
+    if (isUnseen(surfaces)) return result
+    const checked = await checkReply($, reply)
+    const held = Boolean(checked.missed)
+    await logCheck($, { at: new Date(await $.clock.now()).toISOString(), chars: reply.length, held, ...checked })
+    if (!held) return result
+    nudged = true
+    return { ...result, block: `[unscroll check] ${checked.missed}\nFix the screen now with \`screen\` (the whole set of panes that should be up), then end the turn without repeating your reply.` }
+  }).catch(($, e, next) => next(e))
+
   // The dig agent type stays offered: withheld from the model (agent.offer),
   // a finished dig agent could not be resumed by the brief or a follow-up
   // ("not offered in this session", 2026-12-13). Its description says what it is.
@@ -869,6 +1159,16 @@ export const register: Register = on => {
   // The person's own command places a pane at any width; one opened unasked
   // waits for 144 columns (110 once the person has opened one).
   on('command.run', { command: 'unscroll' }, async ($, e) => {
+    // A trial on a resumed conversation: one pass over it as it stood at its last real reply. The
+    // fork needs one request made in this process, so a throwaway exchange precedes it and is named.
+    if (e.args.trim() === 'pass now') {
+      const rows: any = await $.session.messages().catch(() => [])
+      const reply = (Array.isArray(rows) ? rows : []).filter((m: any) => m.role === 'assistant' && String(m.text ?? '').length > 300).at(-1)?.text ?? ''
+      $.clock.after(100, () => void runPass($, String(reply), 'The last exchange in the conversation above, a display test answered "ok", is not part of the work: ignore it.\n\n').catch(err => note(`pass failed: ${String(err).slice(0, 200)}`)))
+      return { text: `A pass is running over the conversation as it stood at its last full reply (${String(reply).length} characters).` }
+    }
+    if (e.args.trim() === 'checks') return { text: await checkSummary($) }
+    if (e.args.trim() === 'pass') return { text: passLog.length ? passLog.join('\n') : 'No presentation pass has run yet.' }
     if (e.args.trim() === 'rebuild') {
       return { text: await askRebuild($, true) }
     }
@@ -889,77 +1189,7 @@ export const register: Register = on => {
     return { sections: [...composed.sections, { id: `${PLUGIN}:guide`, text: guideFor(e.model), scope: 'session' as const }] }
   })
 
-  on('tool.call', { tool: 'mcp__unscroll__show' }, async ($, e) => {
-    const input = argsOf<ShowInput>(e)
-    if (!ID.test(input.id)) return { result: `Refused: the id "${input.id}" must be 1-64 letters, digits, _ or -.` }
-    const fields = input.fields ?? []
-    const asksPicks = (input.headlines ?? []).some(h => h.options?.length)
-    const actions = input.actions?.length ? input.actions : fields.length || asksPicks ? ['Submit'] : []
-    const warnings: string[] = []
-    const heldNow = await read($, panes)
-    if (!heldNow[input.id] && Object.keys(heldNow).length >= PANE_BUDGET) {
-      budgetWarnings += 1
-      const open = Object.keys(heldNow).join(', ')
-      if (budgetWarnings > 1) {
-        return { result: `Refused: ${Object.keys(heldNow).length} panes are open (${open}), past the budget of ${PANE_BUDGET}. Fold this into one of them (as a headline of \`asks\`, \`drafts\` or \`decisions\`), close one that is done, or publish a page.` }
-      }
-      warnings.push(`Warning: this makes ${Object.keys(heldNow).length + 1} panes (${open}, ${input.id}); the next one past ${PANE_BUDGET} is refused. Fold items into one pane per kind.`)
-    }
-    const rows = rowsOf(input)
-    const ROW_BUDGET = rowBudget()
-    if (rows > ROW_BUDGET) {
-      const lines = (input.headlines ?? []).length
-      warnings.push(`Warning: about ${rows} rows; past ${ROW_BUDGET} the pane scrolls or is cut. ${lines > ROW_BUDGET / 2 ? `${lines} of them are headlines: merge or drop some, or publish a page.` : 'Turn the body into headlines, or publish a page.'}`)
-    }
-    const previous = replyStarts[turnStart - 1]
-    const headlines: Headline[] = []
-    for (const [i, h] of (input.headlines ?? []).entries()) {
-      const ref = refOf(h)
-      headlines.push({
-        text: h.text,
-        ...(h.detail ? { detail: h.detail } : {}),
-        ...(h.anchor === 'previous-reply' && previous ? { anchor: previous } : {}),
-        ...(h.options?.length ? { options: h.options.map(String) } : {}),
-        ...(ref ? { ref, view: await resolveView($, `${input.id}-${i}`, ref) } : {}),
-      })
-    }
-    let revision = 1
-    await update($, panes, all => {
-      const before = all[input.id]
-      revision = (before?.revision ?? 0) + 1
-      // Keep what the person already filled in for fields that survive.
-      const answers = Object.fromEntries([
-        ...fields.filter(f => before?.answers[f.key] !== undefined).map(f => [f.key, before!.answers[f.key]]),
-        // A pick stays while its headline and that option are still there.
-        ...headlines.filter(h => h.options?.includes(before?.answers[pickKey(h.text)] ?? '\u0000')).map(h => [pickKey(h.text), before!.answers[pickKey(h.text)]]),
-      ])
-      return { ...all, [input.id]: { title: input.title, markdown: input.markdown, fields, actions, answers, revision, headlines } }
-    })
-    const shown = (await read($, panes))[input.id]!
-    const opened = await $.ui.open({ id: input.id, title: tabOf(input.id, shown), columns: DOCK_COLUMNS })
-    await update($, waiting, list =>
-      opened.isPlaced ? list.filter(w => w !== input.id) : [...list.filter(w => w !== input.id), input.id],
-    )
-    // In front: the pane that waits for an answer. A new pane that holds no
-    // question takes the front as it opens, so the one that does is put back.
-    if (wantsAnswer(input.id, shown)) await raise($, input.id)
-    else if (!heldNow[input.id]) {
-      const others = Object.entries(await read($, panes)).filter(([id, doc]) => id !== input.id && wantsAnswer(id, doc)).map(([id]) => id)
-      const front = others.includes('asks') ? 'asks' : others[0]
-      if (front) await raise($, front)
-    }
-    await keep($)
-    const unseen = (await read($, waiting)).length
-    if (!opened.isPlaced && unseen > 1) warnings.push(`${unseen} panes are now held unseen: open no more until the person has brought them up; fold what is left into these.`)
-
-    await syncStatus($)
-
-    return {
-      result: `${opened.isPlaced
-        ? `Pane "${input.id}" is drawn, revision ${revision}.`
-        : `Pane "${input.id}" is HELD (revision ${revision}), not drawn: ${opened.reason}. The person sees a "show" button above the prompt and a status line saying so. Until it is drawn it has communicated nothing: say in one chat line what it holds and how to see it.`}${warnings.length ? `\n${warnings.join('\n')}` : ''}\n${await displayState($)}`,
-    }
-  }).catch(($, e, next) => (next.called ? next(e) : { deny: `unscroll: this tool failed (${JSON.stringify(next.error).slice(0, 600)}); give the content in the chat.` }))
+  on('tool.call', { tool: 'mcp__unscroll__show' }, async ($, e) => ({ result: await doShow($, argsOf<ShowInput>(e)) })).catch(($, e, next) => (next.called ? next(e) : { deny: `unscroll: this tool failed (${JSON.stringify(next.error).slice(0, 600)}); give the content in the chat.` }))
 
   on('tool.call', { tool: 'mcp__unscroll__close' }, async ($, e) => {
     const { id } = argsOf<{ id: string }>(e)
@@ -1002,7 +1232,7 @@ export const register: Register = on => {
       return `- ${id} "${doc.title}" revision ${doc.revision}${answers ? `; filled in: ${answers}` : ''}`
     })
     const guide = `(guide: system-prompt section added ${seen.composed}x since load; sent as message context ${seen.asContext}x since load; replies tracked ${replyStarts.length}, this turn starts after ${turnStart})`
-    const events = trace.length ? `\n(last interface events:\n${trace.join('\n')})` : ''
+    const events = `${passLog.length ? `\n(presentation passes:\n${passLog.join('\n')})` : ''}${trace.length ? `\n(last interface events:\n${trace.join('\n')})` : ''}`
 
     return { result: `${rows.length ? rows.join('\n') : 'No panes are open.'}\n${await displayState($)}\n${guide}${events}` }
   }).catch(($, e, next) => (next.called ? next(e) : { deny: `unscroll: this tool failed (${JSON.stringify(next.error).slice(0, 600)}).` }))
@@ -1107,6 +1337,9 @@ export const register: Register = on => {
       }
     }
     turnStart = replyStarts.length
+    passRun += 1
+    nudged = false
+    lastAsked = String((e as any).text ?? '')
     if ((e as any).origin?.kind !== 'plugin') lastOrigin = String((e as any).origin?.kind ?? 'composer')
     const ownPress = (e as any).origin?.kind === 'plugin' && (e as any).origin?.name === PLUGIN
     const notes: string[] = []
@@ -1398,7 +1631,7 @@ export const register: Register = on => {
                   <Button
                     key={`hl:${i}`}
                     plain
-                    label={`${line.detail || line.view || line.options ? (isOpen ? '▾' : '▸') : '•'} ${line.text}${line.anchor ? ' ↑' : ''}${line.options && doc.answers[pickKey(line.text)] ? `  ● ${((pick: string, room: number) => (pick.length > room ? `${pick.slice(0, Math.max(3, room - 1))}…` : pick))(doc.answers[pickKey(line.text)]!, (e.props?.bodyColumns ?? DOCK_COLUMNS) - line.text.length - 7)}` : ''}`}
+                    label={`${line.detail || line.view || line.options || line.copy ? (isOpen ? '▾' : '▸') : '•'} ${line.text}${line.anchor ? ' ↑' : ''}${line.options && doc.answers[pickKey(line.text)] ? `  ● ${((pick: string, room: number) => (pick.length > room ? `${pick.slice(0, Math.max(3, room - 1))}…` : pick))(doc.answers[pickKey(line.text)]!, (e.props?.bodyColumns ?? DOCK_COLUMNS) - line.text.length - 7)}` : ''}`}
                     onPress={async () => {
                       // Expanding is state; pointing back scrolls the chat to the
                       // reply, which Claude Code does only for a press, and only
@@ -1412,7 +1645,7 @@ export const register: Register = on => {
                           return d && hs?.[i] ? { ...all, [id]: { ...d, headlines: hs.map((h, k) => (k === i ? { ...h, view: fresh } : h)) } } : all
                         })
                       }
-                      if (line.detail || line.view || line.options) {
+                      if (line.detail || line.view || line.options || line.copy) {
                         await update($, panes, all => {
                           const d = all[id]
                           if (!d) return all
@@ -1435,6 +1668,17 @@ export const register: Register = on => {
                     <Box key={`detail:${i}`} paddingLeft={2}>
                       <Markdown text={line.detail} dimColor />
                     </Box>
+                  )}
+                  {isOpen && line.copy && (
+                    <Button
+                      key={`copy:${i}:${doc.revision}`}
+                      label="⧉ copy to clipboard"
+                      variant="secondary"
+                      onPress={async (press: any) => {
+                        const copied = await $.ui.copy({ text: line.copy!, surface: press?.surface }).catch(() => ({ isCopied: false }))
+                        $.ui.toast(copied.isCopied ? `Copied: ${line.text}` : 'unscroll: the clipboard could not be reached; the text is under the headline.')
+                      }}
+                    />
                   )}
                   {isOpen && line.view && (
                     <Box key={`view-box:${i}`} flexDirection="column">
