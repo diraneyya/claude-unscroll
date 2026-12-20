@@ -1,6 +1,6 @@
 {
   "name": "unscroll",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Lets Claude decide where what it produces is shown - the chat, a pane beside it, a page, the status line, a toast - with forms whose presses come back as your reply",
   "license": "MIT",
   "types": "./types/index.d.ts",

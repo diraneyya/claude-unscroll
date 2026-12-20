@@ -303,8 +303,9 @@ const trackTop = ($: any, viewKey: string, requestId: string, seen: any) => {
 }
 
 // Where the person's last message entered from, as Claude Code labels it
-// (`composer`, `bridge`, …): how a message from the phone app, which draws no
-// panes, is told from one typed at the terminal.
+// (`composer` at the terminal, `bridge` from the phone app, which draws no
+// panes). Messages that are not the person's (`plugin` presses, `peer`
+// hand-backs) leave it as it was.
 let lastOrigin = 'composer'
 
 // A headline's file or diff, made into what is drawn: source lines with their
@@ -1339,8 +1340,12 @@ export const register: Register = on => {
     turnStart = replyStarts.length
     passRun += 1
     nudged = false
-    lastAsked = String((e as any).text ?? '')
-    if ((e as any).origin?.kind !== 'plugin') lastOrigin = String((e as any).origin?.kind ?? 'composer')
+    // A subagent's hand-back is a message of its own (origin `peer`) that arrives while the person is still where
+    // they wrote from: it is neither what they asked nor a sign they moved (2026-12-17, two phone turns checked
+    // and told "terminal" after a web-fetch agent reported back). Only a message the person typed moves lastOrigin.
+    const kind = (e as any).origin?.kind
+    if (kind !== 'peer') lastAsked = String((e as any).text ?? '')
+    if (kind === undefined || kind === 'composer' || kind === 'bridge') lastOrigin = kind ?? 'composer'
     const ownPress = (e as any).origin?.kind === 'plugin' && (e as any).origin?.name === PLUGIN
     const notes: string[] = []
     // A session started with its own system prompt (--system-prompt-file)
