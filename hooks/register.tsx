@@ -30,6 +30,8 @@ const typing = atom({ plugin: 'unscroll', key: 'typing' } as const, {} as Record
 // field what was last typed, never only what was last saved with Enter (a
 // redraw from any click wiped unsaved typing, 2026-12-13).
 const drafts = new Map<string, string>()
+// Panes whose button press is being sent right now.
+const pressing = new Set<string>()
 // Panes `show` could not place (a terminal under the width Claude Code wants
 // for a pane nobody asked for); the band above the prompt offers them.
 const waiting = atom({ plugin: 'unscroll', key: 'waiting' } as const, [] as string[], {
@@ -43,7 +45,7 @@ const pages = atom({ plugin: 'unscroll', key: 'pages' } as const, {} as Record<s
 
 // Bump the shape when the guide's layers change: the new text then rides the next message.
 const guideSent = atom({ plugin: 'unscroll', key: 'guideSent' } as const, false, {
-  shape: 'guide-sent-screen-2',
+  shape: 'guide-sent-screen-3',
 })
 // The band offers a rebuild: unscroll met a conversation already under way
 // that never used it (2026-12-13: a session resumed with the mod newly loaded
@@ -152,7 +154,11 @@ What the screen is for:
 - **What comes next is on screen before they ask.** When the work reaches a point where the next move is theirs, the screen says what it is.
 - **It marks what is still open to discussion**, apart from what is settled, in the conversation's own terms. Do not carry an item from an older framing that they could no longer place: reword it with its context, or drop it.
 
-Invent the panes this conversation calls for and name them in its words; there are no fixed kinds. One or two is usual, three at most. Keep a headline short and put the substance in its detail. Keep an id while the pane is the same thing. A pane the person has started filling in stays until they send it.
+Invent the panes this conversation calls for and name them in its words; there are no fixed kinds. One or two is usual, three at most. Keep a headline short and put the substance in its detail. Keep an id while the pane is the same thing. A pane the person has started filling in stays until they send it. In a \`screen\` call, a pane that stays exactly as it is goes in as \`{"id": "...", "unchanged": true}\`: do not send its content again.
+
+A pane is narrow, and the person can resize it: the display line gives its width and height in columns and rows. Write for that width. No tables in a pane: a table wider than the pane is redrawn as one stacked line per row, so write those lines yourself ("label: before 1,775, now 1,975"); two texts side by side (a quote and its translation) go one under the other. The display line also says how long ago each pane was written: a pane from many turns back is yours to look at again, and to rewrite or drop when its subject has passed.
+
+When a button only makes sense with a field filled in ("Something else" with its text box, "Create the account" with the address), name that field under \`needs\`: the press is then stopped in the pane until the field is filled, and never reaches you empty.
 
 In the chat, do not write out what you put on screen a second time: say it is there. A \`[unscroll display]\` line with each of the person's messages tells you what is on screen and whether they can see it. A press on a button reaches you as a message with its label and what they picked or wrote: that is their reply, and their go for exactly what the label says, so a button for anything outside the conversation names the action and its target in full.
 
@@ -198,20 +204,67 @@ const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g
 const linksOf = (markdown: string) => [...markdown.matchAll(LINK)].map(m => ({ label: m[1]!, href: m[2]! }))
 const withoutLinks = (markdown: string) => markdown.replace(LINK, '$1')
 
+// A table in a pane. Claude Code's Markdown draws a table at its full width
+// and wraps what does not fit, borders and all (2026-12-22: three columns
+// needing 75 in a 48-column pane took 20 of the window's 32 rows, each row
+// broken in two). A table that fits is left alone; one that does not becomes
+// one list item per row: the first cell in bold, then each other cell under
+// its column's heading.
+const cells = (line: string) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'))
+const isRule = (line: string) => /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/.test(line) && line.includes('-') && line.includes('|')
+const drawn = (cell: string) => cell.replace(/\*\*|__|`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').length
+export const fitTables = (markdown: string, columns: number): { text: string; reflowed: number } => {
+  const lines = markdown.split('\n')
+  const out: string[] = []
+  let reflowed = 0
+  let fenced = false
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced
+    if (fenced || !line.includes('|') || i + 1 >= lines.length || !isRule(lines[i + 1]!)) { out.push(line); continue }
+    const head = cells(line)
+    const rows: string[][] = []
+    let j = i + 2
+    while (j < lines.length && lines[j]!.includes('|') && lines[j]!.trim() !== '') rows.push(cells(lines[j++]!))
+    const widths = head.map((h, k) => Math.max(drawn(h), ...rows.map(r => drawn(r[k] ?? ''))))
+    // As drawn: a border, then each column with a space either side and a border.
+    const width = 1 + widths.reduce((n, w) => n + w + 3, 0)
+    if (width <= columns) { out.push(...lines.slice(i, j)); i = j - 1; continue }
+    reflowed += 1
+    if (out.length && out.at(-1)!.trim() !== '') out.push('')
+    for (const row of rows) {
+      const rest = row.slice(1).map((c, k) => ({ c, h: head[k + 1] ?? '' })).filter(x => x.c !== '')
+      const label = row[0] ? `**${row[0].replace(/\*\*/g, '')}**` : ''
+      if (rest.length === 0) out.push(`- ${label}`)
+      else if (head.length === 2) out.push(label ? `- ${label}` : `- ${rest[0]!.c}`, ...(label ? [`  ${rest[0]!.c}`] : []))
+      else {
+        const parts = rest.map(x => (x.h ? `${x.h}: ${x.c}` : x.c))
+        const one = `- ${label}${label ? ': ' : ''}${parts.join(' · ')}`
+        if (drawn(one) <= columns) out.push(one)
+        else out.push(`- ${label}`, ...parts.map(part => `  ${part}`))
+      }
+    }
+    if (j < lines.length && lines[j]!.trim() !== '') out.push('')
+    i = j - 1
+  }
+  return { text: out.join('\n'), reflowed }
+}
+const paneWidth = () => display.paneColumns || DOCK_COLUMNS
+
 // A pane that waits for the person's answer belongs in front of the others.
 const wantsAnswer = (id: string, doc: PaneDoc) => id === 'asks' || doc.fields.length > 0 || doc.actions.length > 0
 // Claude Code shows the pane opened last: open the one that waits for an
 // answer after the others, `asks` last of all.
 const rank = (id: string, doc: PaneDoc) => (id === 'asks' ? 2 : wantsAnswer(id, doc) ? 1 : 0)
 const inOrder = (all: Record<string, PaneDoc>) => Object.entries(all).sort(([a, x], [b, y]) => rank(a, x) - rank(b, y))
-const ASKED_COLUMNS = 110 // once the person has opened a pane, Claude Code places an unasked one from here
+const ASKED_COLUMNS = 110 // Claude Code places an unasked pane from here only under an id the person once opened themselves
 
 const SHOW_SCHEMA = {
   type: 'object',
   properties: {
     id: { type: 'string', description: 'The pane\'s id, named by its content (letters, digits, _ and -; up to 64). An open id is replaced.' },
     title: { type: 'string', description: 'A short title saying what is inside.' },
-    markdown: { type: 'string', description: 'The pane\'s body, in Markdown.' },
+    markdown: { type: 'string', description: 'The pane\'s body, in Markdown. The pane is narrow (the display line gives its width): no tables.' },
     fields: {
       type: 'array',
       description: 'Optional form fields, shown under the body.',
@@ -230,6 +283,11 @@ const SHOW_SCHEMA = {
       type: 'array',
       items: { type: 'string' },
       description: 'Optional button labels. A press sends you the label and every field\'s value. An outward action names its action and target in full. With fields and no actions, one "Submit" button is drawn.',
+    },
+    needs: {
+      type: 'object',
+      description: 'Optional. For a button that makes no sense with a field left empty: its label, and the keys of the fields (or the texts of the headlines with options) that must be filled in first. A press without them is stopped in the pane and does not reach you. Panes only, not pages. Example: {"Something else": ["notes"]}.',
+      additionalProperties: { type: 'array', items: { type: 'string' } },
     },
     headlines: {
       type: 'array',
@@ -266,7 +324,7 @@ const SHOW_SCHEMA = {
 const argsOf = <T,>(e: unknown): T => ((e as { input?: T }).input ?? (e as T))
 
 type ShowInput = {
-  id: string; title: string; markdown: string; fields?: Field[]; actions?: string[]
+  id: string; title: string; markdown: string; fields?: Field[]; actions?: string[]; needs?: Record<string, string[]>
   headlines?: ({ text: string; detail?: string; anchor?: 'previous-reply'; options?: string[] } & HeadlineRef)[]
 }
 
@@ -397,7 +455,7 @@ const DOCK_COLUMNS = 48
 let budgetWarnings = 0
 const rowsOf = (input: ShowInput) =>
   1 + (linksOf(input.markdown).length ? 1 : 0) +
-  withoutLinks(input.markdown).split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / (DOCK_COLUMNS - 2))), 0) +
+  fitTables(withoutLinks(input.markdown), paneWidth()).text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / (DOCK_COLUMNS - 2))), 0) +
   (input.fields ?? []).reduce((n, f) => n + 1 + (f.kind === 'text' ? 4 : (f.options ?? []).length), 0) +
   (input.headlines ?? []).length +
   ((input.actions ?? []).length ? 1 : 0)
@@ -430,14 +488,26 @@ const raise = async ($: any, id: string) => {
 
 const isUnseen = (surfaces: readonly string[]) => lastOrigin === 'bridge' && surfaces.every(name => name === 'terminal')
 
+// How long ago a pane was written, in the person's prompts and in time: a
+// pane stays until it is closed, and nothing else says it has grown old
+// (2026-12-22: a closing pane stood for five hours of other work, its two
+// appointments past, its budget superseded).
+const ageOf = (doc: PaneDoc, turns: number, now: number) => {
+  if (doc.writtenAt === undefined) return ''
+  const n = Math.max(0, turns - (doc.writtenTurn ?? turns))
+  return `, written ${n === 0 ? 'this turn' : n === 1 ? '1 turn ago' : `${n} turns ago`} (${span(now - doc.writtenAt)} ago)`
+}
 const displayState = async ($: any) => {
   const held = await read($, panes)
+  const turns: number = await $.session.turns().catch(() => 0)
+  const now: number = await $.clock.now()
   const engine = new Map<string, any>((await $.ui.panes()).map((p: any) => [p.id, p]))
   const rows = Object.entries(held).map(([id, doc]) => {
     const p = engine.get(id)
     const where = !p?.isPlaced ? 'HELD, not drawn: the person cannot see it' : p.isShown ? 'drawn and shown' : 'drawn, but a background tab'
-    return `${id} (${doc.title}${doc.headlines?.length ? `: ${doc.headlines.map(h => h.text).join(' | ').slice(0, 300)}` : ''}): ${where}`
+    return `${id} (${doc.title}${doc.headlines?.length ? `: ${doc.headlines.map(h => h.text).join(' | ').slice(0, 300)}` : ''}): ${where}${ageOf(doc, turns, now)}${doc.answered !== undefined ? `; «${doc.answered}» was pressed on it, and its buttons are off until you show it anew or close it` : ''}`
   })
+  const room = display.paneColumns ? ` The pane is ${display.paneColumns} columns wide${display.paneRows ? ` and ${display.paneRows} rows high` : ''}.` : ` A pane is about ${DOCK_COLUMNS} columns wide.`
   // Beside a docked pane, every site's viewport is only the chat column (108
   // of 157, 2026-12-13): the terminal is that column plus the dock and its edge.
   const { docked, columns } = terminalColumns([...engine.values()])
@@ -452,7 +522,7 @@ const displayState = async ($: any) => {
   // phone app). A remote client that is no attached surface draws nothing.
   const unseen = isUnseen(surfaces)
   const where = unseen ? ' THE PERSON WROTE THEIR LAST MESSAGE FROM A REMOTE CLIENT (the phone app or the like) THAT DRAWS NO PANES, NO STATUS LINE AND NO BUTTONS: whatever the pane list below says, they see only the chat. Put what they need in the chat itself, or publish a page; a pane already open is for when they are back at the terminal.' : ''
-  return `[unscroll display] Surfaces attached: ${surfaces.length ? surfaces.join(', ') : 'none'}.${where} Terminal: ${width}. A new pane ${next}. Panes: ${rows.length ? rows.join('; ') : 'none'}.`
+  return `[unscroll display] Surfaces attached: ${surfaces.length ? surfaces.join(', ') : 'none'}.${where} Terminal: ${width}.${room} A new pane ${next}. Panes: ${rows.length ? rows.join('; ') : 'none'}.`
 }
 
 // The session's vitals, as Claude Code's own status line has them: how full
@@ -807,13 +877,22 @@ Every part of a pane but id and title is optional.`
 const applyScreen = async ($: any, want: any, by: 'model' | 'pass'): Promise<string> => {
   const shown = await read($, panes)
   const keepIds = new Set<string>()
+  const missing: string[] = []
   for (const pane of want.panes.slice(0, PANE_BUDGET)) {
-    if (!pane?.id || !ID.test(String(pane.id)) || !pane.title) continue
-    keepIds.add(pane.id)
+    if (!pane?.id || !ID.test(String(pane.id))) continue
     const before = shown[pane.id]
-    const next = { id: pane.id, title: String(pane.title), markdown: String(pane.markdown ?? ''), headlines: pane.headlines, fields: pane.fields, actions: pane.actions }
+    // Left as it is, by its id alone (2026-12-22: one changed line in one pane
+    // meant sending a second, long pane again about ten times).
+    if (pane.unchanged === true) {
+      if (before) keepIds.add(pane.id)
+      else missing.push(pane.id)
+      continue
+    }
+    if (!pane.title) continue
+    keepIds.add(pane.id)
+    const next = { id: pane.id, title: String(pane.title), markdown: String(pane.markdown ?? ''), headlines: pane.headlines, fields: pane.fields, actions: pane.actions, needs: pane.needs }
     // Untouched content is not shown again: a new revision would clear what was pressed.
-    const isSame = before && JSON.stringify([before.title, before.markdown, (before.headlines ?? []).map(h => [h.text, h.detail, h.options, h.ref]), before.fields]) === JSON.stringify([next.title, next.markdown, (next.headlines ?? []).map((h: any) => [h.text, h.detail, h.options, refOf(h)]), next.fields ?? []])
+    const isSame = before && before.answered === undefined && JSON.stringify([before.title, before.markdown, (before.headlines ?? []).map(h => [h.text, h.detail, h.options, h.ref]), before.fields]) === JSON.stringify([next.title, next.markdown, (next.headlines ?? []).map((h: any) => [h.text, h.detail, h.options, refOf(h)]), next.fields ?? []])
     if (!isSame) await doShow($, next as ShowInput, by).catch(err => note(`pass show ${pane.id}: ${err}`))
   }
   for (const id of Object.keys(shown)) {
@@ -826,20 +905,26 @@ const applyScreen = async ($: any, want: any, by: 'model' | 'pass'): Promise<str
   if (typeof want.status === 'string') modelStatus = want.status || undefined
   await keep($)
   await syncStatus($)
-  return [...keepIds].join(', ') || 'nothing on screen'
+  return `${[...keepIds].join(', ') || 'nothing on screen'}${missing.length ? ` (no pane "${missing.join('", "')}" is open, so "unchanged" kept nothing: send its content)` : ''}`
 }
 
 let passRun = 0
 // The turn under way has been held once by the check.
 let nudged = false
 const passLog: string[] = []
-const screenNow = async ($: any) => Object.entries(await read($, panes)).map(([id, d]) => ({
+const screenNow = async ($: any) => {
+  const turns: number = await $.session.turns().catch(() => 0)
+  const now: number = await $.clock.now()
+  return Object.entries(await read($, panes)).map(([id, d]) => screenRow(id, d, turns, now))
+}
+const screenRow = (id: string, d: PaneDoc, turns: number, now: number) => ({
   id, title: d.title, markdown: d.markdown,
+  ...(d.writtenAt !== undefined ? { written: ageOf(d, turns, now).replace(/^, written /, '') } : {}),
   headlines: (d.headlines ?? []).map(h => ({ text: h.text, ...(h.detail ? { detail: h.detail } : {}), ...(h.options ? { options: h.options, picked: d.answers[pickKey(h.text)] ?? null } : {}), ...(h.ref ?? {}) })),
   fields: d.fields, actions: d.actions,
   filledIn: Object.fromEntries(Object.entries(d.answers).filter(([k]) => !k.startsWith('§'))),
   ...(d.answered ? { pressed: d.answered } : {}),
-}))
+})
 
 // THE CHECK (2026-12-16). Making the working session reconsider the screen every turn cost a step that
 // re-reads the whole conversation (about $0.80 a prompt at 750k tokens, measured). Instead, after each reply a
@@ -851,9 +936,14 @@ const CHECK_PROMPT = `You check one reply of an AI assistant working with a pers
 1. ASKED AND NOT ON SCREEN: the reply asks the person something or waits on them for it — a decision, a yes or no, a choice, a go, a wording, information only they have — and that ask is not on the screen with a way to answer. A question at the end of a long reply counts as buried. A purely rhetorical close ("anything else?", "shall I go on?", an offer they can ignore) does not count.
 2. REFERRED TO, NOT SHOWN: the reply says there is something the person is meant to use — a prompt to paste, a command to run, a message to send, a text on their clipboard or in a file for them — without showing the text itself in the reply or on the screen.
 3. SCREEN OUT OF DATE: a pane on the screen is answered, done, contradicted, or worded in a framing this reply has left.
+4. A PANE LEFT BEHIND: each pane says how long ago it was written. Look at every pane written 10 or more turns ago. It fails the person when what it holds has passed (a date or a time of day now behind, by the date and time given below; a figure or a state this reply supersedes), or when it is about a subject that neither the person's message nor this reply touches. A pane that old which still holds, such as the standing state of the work under way or a question still open, is fine: age alone is no fault.
+
+What a pane cannot do: when the reply says a command or action was blocked or denied by the harness itself (a permission check, an auto-mode check, a sandbox), no pane and no button can lift that block. Never ask for an allow or decline button for it, nor for a pane about it: saying it in the reply is enough.
 
 Judge only what is there. Most replies are fine: a report, an explanation, an answer to their question, work in progress with nothing waiting on them. Do not ask for a pane for its own sake.`
-const checkAsk = (asked: string, reply: string, screen: unknown[]) => `${CHECK_PROMPT}
+const checkAsk = (asked: string, reply: string, screen: unknown[], today: string) => `${CHECK_PROMPT}
+
+Now: ${today}.
 
 What the person last wrote:
 <<<
@@ -873,7 +963,7 @@ let lastAsked = ''
 type Checked = { missed?: string; ms: number; input?: number; output?: number; note?: string }
 const checkReply = async ($: any, reply: string): Promise<Checked> => {
   const began = await $.clock.now()
-  const r: any = await $.model.complete({ model: 'haiku', prompt: checkAsk(lastAsked, reply, await screenNow($)), effort: 'low', maxTokens: 2000, timeoutMs: 20000 })
+  const r: any = await $.model.complete({ model: 'haiku', prompt: checkAsk(lastAsked, reply, await screenNow($), new Date(began).toString().slice(0, 21)), effort: 'low', maxTokens: 2000, timeoutMs: 20000 })
   const ms = (await $.clock.now()) - began
   const input = r.usage ? (r.usage.input_tokens ?? 0) + (r.usage.cache_read_input_tokens ?? 0) + (r.usage.cache_creation_input_tokens ?? 0) : undefined
   const output = r.usage?.output_tokens
@@ -937,6 +1027,18 @@ const doShow = async ($: any, input: ShowInput, by: 'model' | 'pass' = 'model'):
     }
     warnings.push(`Warning: this makes ${Object.keys(heldNow).length + 1} panes (${open}, ${input.id}); the next one past ${PANE_BUDGET} is refused. Fold items into one pane per kind.`)
   }
+  const fitted = fitTables(withoutLinks(input.markdown), paneWidth()).reflowed + (input.headlines ?? []).reduce((n, h) => n + fitTables(h.detail ?? '', paneWidth() - 2).reflowed, 0)
+  if (fitted) warnings.push(`Warning: ${fitted === 1 ? 'a table here is' : `${fitted} tables here are`} wider than the pane (${paneWidth()} columns) and drawn as one stacked line per row instead. Write those lines yourself next time: no tables in a pane.`)
+  const needs: Record<string, string[]> = {}
+  for (const [label, keys] of Object.entries(input.needs ?? {})) {
+    if (!Array.isArray(keys)) continue
+    const known = keys.map(String).filter(k => fields.some(f => f.key === k) || (input.headlines ?? []).some(h => h.text === k && h.options?.length))
+    if (!actions.includes(label)) warnings.push(`Warning: \`needs\` names a button "${label}" that this pane does not have.`)
+    else if (known.length < keys.length) warnings.push(`Warning: \`needs\` for "${label}" names ${keys.filter(k => !known.includes(String(k))).map(k => `"${k}"`).join(', ')}, which is no field key and no headline with options here.`)
+    if (actions.includes(label) && known.length) needs[label] = known
+  }
+  const writtenAt: number = await $.clock.now()
+  const writtenTurn: number = await $.session.turns().catch(() => 0)
   const rows = rowsOf(input)
   const ROW_BUDGET = rowBudget()
   if (rows > ROW_BUDGET) {
@@ -966,7 +1068,7 @@ const doShow = async ($: any, input: ShowInput, by: 'model' | 'pass' = 'model'):
       // A pick stays while its headline and that option are still there.
       ...headlines.filter(h => h.options?.includes(before?.answers[pickKey(h.text)] ?? '\u0000')).map(h => [pickKey(h.text), before!.answers[pickKey(h.text)]]),
     ])
-    return { ...all, [input.id]: { title: input.title, markdown: input.markdown, fields, actions, answers, revision, headlines } }
+    return { ...all, [input.id]: { title: input.title, markdown: input.markdown, fields, actions, answers, revision, headlines, writtenAt, writtenTurn, ...(Object.keys(needs).length ? { needs } : {}) } }
   })
   const shown = (await read($, panes))[input.id]!
   const opened = await $.ui.open({ id: input.id, title: tabOf(input.id, shown), columns: DOCK_COLUMNS })
@@ -1048,7 +1150,7 @@ export const register: Register = on => {
         properties: {
           why: { type: 'string', description: 'One sentence: what changes on screen and why, or why nothing does.' },
           same: { type: 'boolean', description: 'True when the screen should stay exactly as it is; then omit panes.' },
-          panes: { type: 'array', description: 'The whole set of panes that should be on screen now (three at most). Each as the show tool takes one.', items: SHOW_SCHEMA },
+          panes: { type: 'array', description: 'The whole set of panes that should be on screen now (three at most). Each as the show tool takes one; a pane that stays exactly as it is: {"id": "...", "unchanged": true}, without its content.', items: { ...SHOW_SCHEMA, properties: { ...SHOW_SCHEMA.properties, unchanged: { type: 'boolean', description: 'True to leave the open pane with this id exactly as it is; then give only the id.' } }, required: ['id'] } },
           status: { type: 'string', description: 'One short line under the prompt worth knowing while they work; empty clears it.' },
         },
         required: ['why'],
@@ -1602,7 +1704,8 @@ export const register: Register = on => {
       <Box flexDirection="column" gap={1}>
         {doc.answered !== undefined && <Text color="success">✓ Answered: «{doc.answered}». Claude closes or updates this pane.</Text>}
         <Text bold>{doc.title}</Text>
-        <Markdown text={withoutLinks(doc.markdown)} dimColor={doc.answered !== undefined} />
+        <Markdown text={fitTables(withoutLinks(doc.markdown), e.props?.bodyColumns ?? paneWidth()).text} dimColor={doc.answered !== undefined} />
+        {doc.refused !== undefined && <Text color="warning">{doc.refused}</Text>}
         {links.length > 0 && (
           <Box flexDirection="column">
             <Box flexDirection={links.reduce((n, l) => n + l.label.length + 4, 0) <= DOCK_COLUMNS - 2 ? 'row' : 'column'} gap={links.reduce((n, l) => n + l.label.length + 4, 0) <= DOCK_COLUMNS - 2 ? 2 : 0}>
@@ -1671,7 +1774,7 @@ export const register: Register = on => {
                   />
                   {isOpen && line.detail && (
                     <Box key={`detail:${i}`} paddingLeft={2}>
-                      <Markdown text={line.detail} dimColor />
+                      <Markdown text={fitTables(line.detail, (e.props?.bodyColumns ?? paneWidth()) - 2).text} dimColor />
                     </Box>
                   )}
                   {isOpen && line.copy && (
@@ -1793,20 +1896,48 @@ export const register: Register = on => {
                 variant={i === 0 ? 'primary' : 'secondary'}
                 onPress={async () => {
                   note(`onPress ${id}:action ${JSON.stringify(label)}`)
-                  // The screen says at once that this was answered, whatever the model does next.
-                  void update($, panes, all => (all[id] ? { ...all, [id]: { ...all[id]!, answered: label } } : all)).then(() => keep($)).catch(err => note(`answered mark ${id}: ${err}`))
+                  // Two presses in the same instant: the second waits for nothing and is dropped.
+                  if (pressing.has(id)) { note(`press ${id} dropped: another is being sent`); return }
+                  pressing.add(id)
+                  try {
                   const typed = await read($, typing)
                   const now = (await read($, panes))[id]
                   if (!now) return
+                  // One press per revision reaches the session (2026-12-22: one
+                  // button's press arrived twice, the second as a turn of its
+                  // own after the pane had been replaced).
+                  if (now.answered !== undefined) {
+                    note(`press ${id} dropped: «${now.answered}» was already sent on revision ${now.revision}`)
+                    $.ui.toast(`Already sent: «${now.answered}». Claude is answering it.`)
+                    return
+                  }
                   const answers = { ...now.answers }
                   for (const f of now.fields) {
                     const t = typed[`${id}/${f.key}`]
                     if (f.kind === 'text' && t !== undefined) answers[f.key] = t
                   }
+                  // A button that needs a field is stopped here while it is empty:
+                  // a press is a go, and a go for an action without its input is none.
+                  const lacking = (now.needs?.[label] ?? []).filter(k => !(answers[k] ?? answers[pickKey(k)] ?? '').trim())
+                  if (lacking.length) {
+                    const names = lacking.map(k => now.fields.find(f => f.key === k)?.label ?? k).join(', ')
+                    note(`press ${id} stopped: ${JSON.stringify(label)} lacks ${lacking.join(', ')}`)
+                    await update($, panes, all => (all[id] ? { ...all, [id]: { ...all[id]!, refused: `Not sent: «${label}» needs ${names}. Fill it in${now.fields.some(f => f.kind === 'text' && lacking.includes(f.key)) ? ' (Enter saves a text)' : ''}, then press again.` } } : all))
+                    await keep($)
+                    return
+                  }
+                  // The screen says at once that this was answered, whatever the model does next.
+                  await update($, panes, all => {
+                    const d = all[id]
+                    if (!d) return all
+                    const { refused: _refused, ...rest } = d
+                    return { ...all, [id]: { ...rest, answered: label } }
+                  }).then(() => keep($)).catch(err => note(`answered mark ${id}: ${err}`))
                   void $.prompt.submit({ text: `${answerText(id, { ...now, answers }, label)}\n${await displayState($)}\n${REMINDER}` }).catch(err => {
                     note(`press ${id} not delivered: ${err}`)
                     $.ui.toast(`unscroll: your press on "${now.title}" did not reach the session; answer in the chat.`)
                   })
+                  } finally { pressing.delete(id) }
                 }}
               />
             ))}

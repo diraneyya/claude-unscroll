@@ -12,6 +12,10 @@ A pane can carry questions. A choice is a set of ○/● buttons. A text field i
 
 A pane can also hold short headlines. Press one to open its detail; one marked ↑ also scrolls the chat back to where the point was made (in Claude Code's fullscreen layout). A headline can carry a text you are meant to use elsewhere, such as a prompt to paste, a command or a message, with a **copy** button that puts exactly that text on your clipboard.
 
+A button can need a field: "Something else" needs its text box filled in. Pressed with that field empty, it is not sent; the pane says what is missing. One press is sent once: a second press on the same pane is dropped until Claude has answered the first.
+
+A pane is narrow. A table that does not fit its width is redrawn as one line per row, the first cell in bold and the other cells under their headings.
+
 There are no fixed kinds of pane. Claude names the panes the conversation calls for and rewrites them when the conversation moves on.
 
 When a pane has served its purpose, Claude closes it. You can close any pane yourself. Claude is told, and does not put it straight back.
@@ -22,8 +26,9 @@ After each of Claude's replies, a small model (Haiku, on the session's own login
 - a question to you that is not on screen with a way to answer;
 - something you are meant to use, such as a prompt, a command or a message, that was only referred to;
 - a pane the reply has made out of date.
+- a pane left behind: written many turns ago, and holding a time that has passed or a subject the conversation has left.
 
-Only then is the turn held once, and Claude fixes the screen without repeating its reply. A check takes one to three seconds and reads a few thousand tokens; it never sends the conversation. `/unscroll checks` lists what it found and held in this session. It does not run when you write from the phone.
+Claude is told with each of your messages how long ago each pane was written, and how wide and high the pane is. Only then is the turn held once, and Claude fixes the screen without repeating its reply. A check takes one to three seconds and reads a few thousand tokens; it never sends the conversation. `/unscroll checks` lists what it found and held in this session. It does not run when you write from the phone.
 
 ## Pages
 

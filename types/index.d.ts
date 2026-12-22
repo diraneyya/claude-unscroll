@@ -60,6 +60,15 @@ export type PaneDoc = {
   links?: number[]
   /** The action last pressed on this revision; a new `show` clears it. */
   answered?: string
+  /** When this revision was written (ms since the epoch), and the count of the
+   *  person's prompts then: the display line says how old the pane is. */
+  writtenAt?: number
+  writtenTurn?: number
+  /** Per button label: the field keys (or headline texts, for a pick) that
+   *  must be filled in before its press is sent. */
+  needs?: Record<string, string[]>
+  /** Why the last press was not sent (a needed field was empty); drawn in the pane. */
+  refused?: string
 }
 
 /** A page published as an artifact, and the presses already reported. */
