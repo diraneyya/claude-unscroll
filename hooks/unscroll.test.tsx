@@ -11,8 +11,9 @@ const pane = (id: string) => ({
 } as const)
 
 // Each hook stands for the engine beneath the mod.
-const engine = (on: any, sent: string[], clock = { now: 1_000_000, turns: 1 }) => {
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+const engine = (on: any, sent: string[], clock = { now: 1_000_000, turns: 1 }, opened: string[] = [], isPlaced = () => true) => {
+  on('ui.open', (_: any, e: any) => { opened.push(String(e.id)); return { value: isPlaced() ? { isPlaced: true } : { isPlaced: false, reason: 'under 144 columns' } } })
+  on('store.get', () => ({ value: undefined }))
   on('ui.close', () => ({ value: {} }))
   on('ui.panes', () => ({ value: [] }))
   on('ui.status', () => ({ value: undefined }))
@@ -61,7 +62,7 @@ test('a button that needs a field is stopped while it is empty, and one press is
   } as any)
   expect(String(shown.result)).toMatch(/written this turn/)
 
-  const ui = await $.ui.mount(pane('order'))
+  const ui = await $.ui.mount(pane('unscroll-1'))
   await ui.press({ key: 'action:1' })
   expect(sent.length).toBe(0)
   expect((await ui.find({ type: 'Text', text: /Not sent/ }))?.text).toMatch(/«Something else» needs What else/)
@@ -86,7 +87,7 @@ test('screen keeps a pane named unchanged, and the display line gives its age an
     { id: 'long', title: 'A long pane', markdown: 'Much text.', headlines: [{ text: 'One', detail: 'd' }] },
     { id: 'small', title: 'Small', markdown: 'v1' },
   ] } as any)
-  const ui = await $.ui.mount(pane('long'))
+  const ui = await $.ui.mount(pane('unscroll-1'))
   await ui.unmount()
 
   clock.turns = 15
@@ -102,7 +103,23 @@ test('screen keeps a pane named unchanged, and the display line gives its age an
   expect(text).toMatch(/small \(Small\): [^;]*, written this turn \(0 min ago\)/)
   expect(text).toMatch(/The pane is 48 columns wide and 24 rows high\./)
 
-  const listed = await $.ui.mount(pane('small'))
+  const listed = await $.ui.mount(pane('unscroll-2'))
   expect(await listed.find({ type: 'Text', text: /Small/ })).toBeDefined()
   await listed.unmount()
+})
+
+test('panes are drawn under fixed ids, and a freed one is taken again', async ($, on) => {
+  const opened: string[] = []
+  engine(on, [], { now: 1_000_000, turns: 1 }, opened)
+  await $.tool.call({ tool: 'mcp__unscroll__screen', why: 'two', panes: [{ id: 'walk-point', title: 'Point 1', markdown: 'a' }, { id: 'walk-progress', title: 'Progress', markdown: 'b' }] } as any)
+  expect(opened).toEqual(['unscroll-1', 'unscroll-2'])
+  // The first pane goes, a pane with a new name comes: it takes the freed id.
+  await $.tool.call({ tool: 'mcp__unscroll__screen', why: 'the walk closes', panes: [{ id: 'walk-progress', unchanged: true }, { id: 'walk-closing', title: 'Closed', markdown: 'c' }] } as any)
+  expect(opened).toEqual(['unscroll-1', 'unscroll-2', 'unscroll-1'])
+  const ui = await $.ui.mount(pane('unscroll-1'))
+  expect(await ui.find({ type: 'Text', text: /Closed/ })).toBeDefined()
+  await ui.unmount()
+  const other = await $.ui.mount(pane('unscroll-2'))
+  expect(await other.find({ type: 'Text', text: /Progress/ })).toBeDefined()
+  await other.unmount()
 })

@@ -38,6 +38,8 @@ When the content is too large for a pane, or you will answer away from the termi
 
 In a terminal under 144 columns, Claude Code does not draw a pane you did not ask for. unscroll then shows a **show** button above the prompt. Press it, or type `/unscroll`, to bring the pane up. Widening the terminal also works.
 
+Claude Code keeps that rule per pane id, and from 110 columns it does draw a pane under an id you once opened yourself. So unscroll draws its panes under a few fixed ids (`unscroll-1`, `unscroll-2`, `unscroll-3`), whatever Claude calls them: once you have pressed **show** for one of them, later panes that take its place come up without asking, until you close that pane by hand.
+
 ## Tabs, links and what is in front
 
 With several panes open, each tab reads the pane's id and how many headlines it holds (`asks 7`); the full title is the pane's first line. The pane that waits for your answer is kept in front. A link in a pane is a `⧉` button: a press copies the address and shows it under the button.

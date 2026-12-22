@@ -257,6 +257,40 @@ const wantsAnswer = (id: string, doc: PaneDoc) => id === 'asks' || doc.fields.le
 // answer after the others, `asks` last of all.
 const rank = (id: string, doc: PaneDoc) => (id === 'asks' ? 2 : wantsAnswer(id, doc) ? 1 : 0)
 const inOrder = (all: Record<string, PaneDoc>) => Object.entries(all).sort(([a, x], [b, y]) => rank(a, x) - rank(b, y))
+// The ids panes are drawn under. Claude Code places a pane nobody asked for
+// from 144 columns, and from 110 only under an id the person once opened
+// themselves, until they close that pane by hand. Under the session's own ids
+// every new pane was a new id, so in a 141-column terminal each one was held
+// until "show" was pressed again (2026-12-22, all day). So the session's ids
+// stay names in the mod's state, and what Claude Code sees is one of a few
+// fixed ids, "unscroll-1" and up: a slot once opened by the person takes
+// every later pane without asking.
+const slotId = (slot: number) => `${PLUGIN}-${slot}`
+const engineId = (id: string, doc: { slot?: number } | undefined) => (doc?.slot ? slotId(doc.slot) : id)
+const docAt = (all: Record<string, PaneDoc>, engine: string) => Object.entries(all).find(([id, doc]) => engineId(id, doc) === engine)
+// The slots the person opened themselves, as far as this mod saw it; kept in
+// the store, since Claude Code remembers them across sessions too.
+const ASKED_KEY = 'asked-slots'
+let askedSlots = new Set<number>()
+const setAsked = async ($: any, slots: number[], isAsked: boolean) => {
+  const before = [...askedSlots].sort().join()
+  for (const slot of slots) if (isAsked) askedSlots.add(slot); else askedSlots.delete(slot)
+  if ([...askedSlots].sort().join() !== before) await $.store.set(ASKED_KEY, [...askedSlots].sort()).catch((err: unknown) => note(`asked slots not kept: ${err}`))
+}
+// A free slot the person once opened, else the lowest free one.
+const freeSlot = (all: Record<string, PaneDoc>, but?: string) => {
+  const used = new Set(Object.entries(all).filter(([id]) => id !== but).map(([, doc]) => doc.slot))
+  const asked = [...askedSlots].sort((a, b) => a - b).find(slot => !used.has(slot))
+  if (asked) return asked
+  let slot = 1
+  while (used.has(slot)) slot += 1
+  return slot
+}
+const withSlots = (all: Record<string, PaneDoc>) => {
+  let next = all
+  for (const [id, doc] of Object.entries(all)) if (!doc.slot) next = { ...next, [id]: { ...doc, slot: freeSlot(next, id) } }
+  return next
+}
 const ASKED_COLUMNS = 110 // Claude Code places an unasked pane from here only under an id the person once opened themselves
 
 const SHOW_SCHEMA = {
@@ -477,11 +511,11 @@ const terminalColumns = (engine: readonly any[]) => {
 const raise = async ($: any, id: string) => {
   const doc = (await read($, panes))[id]
   const engine: any[] = await $.ui.panes()
-  const mine = engine.find(p => p.id === id)
+  const mine = engine.find(p => p.id === engineId(id, doc))
   if (!doc || !mine?.isPlaced || mine.isShown || engine.some(p => p.isFocused)) return
   if (terminalColumns(engine).columns < ASKED_COLUMNS) return
-  await $.ui.close({ id })
-  const opened = await $.ui.open({ id, title: tabOf(id, doc), columns: DOCK_COLUMNS })
+  await $.ui.close({ id: engineId(id, doc) })
+  const opened = await $.ui.open({ id: engineId(id, doc), title: tabOf(id, doc), columns: DOCK_COLUMNS })
   if (!opened.isPlaced) await update($, waiting, list => [...list.filter(w => w !== id), id])
   note(`raised ${id}: ${opened.isPlaced ? 'in front' : 'held'}`)
 }
@@ -503,7 +537,7 @@ const displayState = async ($: any) => {
   const now: number = await $.clock.now()
   const engine = new Map<string, any>((await $.ui.panes()).map((p: any) => [p.id, p]))
   const rows = Object.entries(held).map(([id, doc]) => {
-    const p = engine.get(id)
+    const p = engine.get(engineId(id, doc))
     const where = !p?.isPlaced ? 'HELD, not drawn: the person cannot see it' : p.isShown ? 'drawn and shown' : 'drawn, but a background tab'
     return `${id} (${doc.title}${doc.headlines?.length ? `: ${doc.headlines.map(h => h.text).join(' | ').slice(0, 300)}` : ''}): ${where}${ageOf(doc, turns, now)}${doc.answered !== undefined ? `; «${doc.answered}» was pressed on it, and its buttons are off until you show it anew or close it` : ''}`
   })
@@ -512,7 +546,7 @@ const displayState = async ($: any) => {
   // of 157, 2026-12-13): the terminal is that column plus the dock and its edge.
   const { docked, columns } = terminalColumns([...engine.values()])
   const width = columns ? `${docked ? 'about ' : ''}${columns} columns${display.isFullscreen === false ? ', not fullscreen' : ''}` : 'width not yet reported'
-  const next = columns >= NEW_PANE_COLUMNS ? 'would be drawn' : 'would be HELD until the person presses "show" above the prompt, types /unscroll or widens the terminal'
+  const next = columns >= NEW_PANE_COLUMNS || (columns >= ASKED_COLUMNS && askedSlots.has(freeSlot(held))) ? 'would be drawn' : 'would be HELD until the person presses "show" above the prompt, types /unscroll or widens the terminal'
   // Which surfaces draw this session now. On the phone app (2026-12-13) no
   // pane, band or status was drawn while this line said "drawn and shown":
   // it speaks for the terminal, so the model is told who else is looking.
@@ -878,29 +912,29 @@ const applyScreen = async ($: any, want: any, by: 'model' | 'pass'): Promise<str
   const shown = await read($, panes)
   const keepIds = new Set<string>()
   const missing: string[] = []
-  for (const pane of want.panes.slice(0, PANE_BUDGET)) {
-    if (!pane?.id || !ID.test(String(pane.id))) continue
-    const before = shown[pane.id]
-    // Left as it is, by its id alone (2026-12-22: one changed line in one pane
-    // meant sending a second, long pane again about ten times).
-    if (pane.unchanged === true) {
-      if (before) keepIds.add(pane.id)
-      else missing.push(pane.id)
-      continue
-    }
-    if (!pane.title) continue
-    keepIds.add(pane.id)
-    const next = { id: pane.id, title: String(pane.title), markdown: String(pane.markdown ?? ''), headlines: pane.headlines, fields: pane.fields, actions: pane.actions, needs: pane.needs }
-    // Untouched content is not shown again: a new revision would clear what was pressed.
-    const isSame = before && before.answered === undefined && JSON.stringify([before.title, before.markdown, (before.headlines ?? []).map(h => [h.text, h.detail, h.options, h.ref]), before.fields]) === JSON.stringify([next.title, next.markdown, (next.headlines ?? []).map((h: any) => [h.text, h.detail, h.options, refOf(h)]), next.fields ?? []])
-    if (!isSame) await doShow($, next as ShowInput, by).catch(err => note(`pass show ${pane.id}: ${err}`))
+  const wanted = want.panes.slice(0, PANE_BUDGET).filter((pane: any) => pane?.id && ID.test(String(pane.id)))
+  // Left as it is, by its id alone (2026-12-22: one changed line in one pane
+  // meant sending a second, long pane again about ten times).
+  for (const pane of wanted) {
+    if (pane.unchanged === true) { if (shown[pane.id]) keepIds.add(pane.id); else missing.push(pane.id) }
+    else if (pane.title) keepIds.add(pane.id)
   }
+  // What is left out goes first: the pane that takes its place is then drawn
+  // under the id it frees, which the person may already have opened.
   for (const id of Object.keys(shown)) {
     if (keepIds.has(id)) continue
     await update($, panes, all => Object.fromEntries(Object.entries(all).filter(([k]) => k !== id)))
     await forgetTyping($, id)
-    await $.ui.close({ id }).catch(() => {})
+    await $.ui.close({ id: engineId(id, shown[id]) }).catch(() => {})
     await update($, waiting, list => list.filter(w => w !== id))
+  }
+  for (const pane of wanted) {
+    if (pane.unchanged === true || !pane.title) continue
+    const before = shown[pane.id]
+    const next = { id: pane.id, title: String(pane.title), markdown: String(pane.markdown ?? ''), headlines: pane.headlines, fields: pane.fields, actions: pane.actions, needs: pane.needs }
+    // Untouched content is not shown again: a new revision would clear what was pressed.
+    const isSame = before && before.answered === undefined && JSON.stringify([before.title, before.markdown, (before.headlines ?? []).map(h => [h.text, h.detail, h.options, h.ref]), before.fields]) === JSON.stringify([next.title, next.markdown, (next.headlines ?? []).map((h: any) => [h.text, h.detail, h.options, refOf(h)]), next.fields ?? []])
+    if (!isSame) await doShow($, next as ShowInput, by).catch(err => note(`pass show ${pane.id}: ${err}`))
   }
   if (typeof want.status === 'string') modelStatus = want.status || undefined
   await keep($)
@@ -1068,10 +1102,10 @@ const doShow = async ($: any, input: ShowInput, by: 'model' | 'pass' = 'model'):
       // A pick stays while its headline and that option are still there.
       ...headlines.filter(h => h.options?.includes(before?.answers[pickKey(h.text)] ?? '\u0000')).map(h => [pickKey(h.text), before!.answers[pickKey(h.text)]]),
     ])
-    return { ...all, [input.id]: { title: input.title, markdown: input.markdown, fields, actions, answers, revision, headlines, writtenAt, writtenTurn, ...(Object.keys(needs).length ? { needs } : {}) } }
+    return { ...all, [input.id]: { title: input.title, markdown: input.markdown, fields, actions, answers, revision, headlines, writtenAt, writtenTurn, slot: before?.slot ?? freeSlot(all), ...(Object.keys(needs).length ? { needs } : {}) } }
   })
   const shown = (await read($, panes))[input.id]!
-  const opened = await $.ui.open({ id: input.id, title: tabOf(input.id, shown), columns: DOCK_COLUMNS })
+  const opened = await $.ui.open({ id: engineId(input.id, shown), title: tabOf(input.id, shown), columns: DOCK_COLUMNS })
   await update($, waiting, list =>
     opened.isPlaced ? list.filter(w => w !== input.id) : [...list.filter(w => w !== input.id), input.id],
   )
@@ -1186,10 +1220,18 @@ export const register: Register = on => {
     } catch (err) {
       note(`start: ${String(err).slice(0, 200)}`)
     }
+    askedSlots = new Set(((await $.store.get(ASKED_KEY).catch(() => undefined)) as number[] | undefined) ?? [])
+    // Panes kept by a version that drew each under its own id: that pane is
+    // closed and the content moves to a slot.
+    const legacy = Object.entries(await read($, panes)).filter(([, doc]) => !doc.slot).map(([id]) => id)
+    if (legacy.length) {
+      await update($, panes, withSlots)
+      for (const id of legacy) await $.ui.close({ id }).catch(() => {})
+    }
     const held = await read($, panes)
     const unplaced: string[] = []
     for (const [id, doc] of inOrder(held)) {
-      const opened = await $.ui.open({ id, title: tabOf(id, doc), columns: DOCK_COLUMNS }).catch(() => ({ isPlaced: false }))
+      const opened = await $.ui.open({ id: engineId(id, doc), title: tabOf(id, doc), columns: DOCK_COLUMNS }).catch(() => ({ isPlaced: false }))
       if (!opened.isPlaced) unplaced.push(id)
     }
     await update($, waiting, () => unplaced)
@@ -1204,7 +1246,7 @@ export const register: Register = on => {
   // the store, so resuming that conversation brings them back.
   on('session.end', async ($, e, next) => {
     if (e.reason === 'clear') {
-      const ids = Object.keys(await read($, panes))
+      const ids = Object.entries(await read($, panes)).map(([id, doc]) => engineId(id, doc))
       await update($, panes, () => ({}))
       await update($, pages, () => ({}))
       await update($, waiting, () => [])
@@ -1277,7 +1319,11 @@ export const register: Register = on => {
     }
     const held = await read($, panes)
     const ids = inOrder(held).map(([id]) => id)
-    for (const id of ids) await $.ui.open({ id, title: tabOf(id, held[id]!), columns: DOCK_COLUMNS })
+    // The person's own command: Claude Code places these at any width, and from here on their slots count as asked for.
+    for (const id of ids) {
+      const opened = await $.ui.open({ id: engineId(id, held[id]), title: tabOf(id, held[id]!), columns: DOCK_COLUMNS })
+      if (opened.isPlaced && held[id]!.slot) await setAsked($, [held[id]!.slot!], true)
+    }
     await update($, waiting, () => [])
     await syncStatus($)
 
@@ -1296,10 +1342,11 @@ export const register: Register = on => {
 
   on('tool.call', { tool: 'mcp__unscroll__close' }, async ($, e) => {
     const { id } = argsOf<{ id: string }>(e)
-    const wasPane = Boolean((await read($, panes))[id])
+    const closing = (await read($, panes))[id]
+    const wasPane = Boolean(closing)
     await update($, panes, all => Object.fromEntries(Object.entries(all).filter(([k]) => k !== id)))
     await forgetTyping($, id)
-    await $.ui.close({ id })
+    await $.ui.close({ id: engineId(id, closing) })
     await update($, waiting, list => list.filter(w => w !== id))
     // A closed page is deleted so ephemeral pages do not pile up; Claude Code
     // asks the person to confirm each deletion. A last read first,
@@ -1403,12 +1450,15 @@ export const register: Register = on => {
   // person's next message.
   on('ui.close', async ($, e, next) => {
     if (e.id === VIEW_ID) await update($, viewer, () => null)
-    const held = await read($, panes)
-    if (e.origin.kind === 'person' && held[e.id]) {
-      await update($, panes, all => Object.fromEntries(Object.entries(all).filter(([k]) => k !== e.id)))
-      await update($, closed, list => [...list, e.id])
-      await update($, waiting, list => list.filter(w => w !== e.id))
-      await forgetTyping($, e.id)
+    const found = docAt(await read($, panes), e.id)
+    if (e.origin.kind === 'person' && found) {
+      const [gone, doc] = found
+      // Closed by hand, the id is no longer one they asked for.
+      if (doc.slot) await setAsked($, [doc.slot], false)
+      await update($, panes, all => Object.fromEntries(Object.entries(all).filter(([k]) => k !== gone)))
+      await update($, closed, list => [...list, gone])
+      await update($, waiting, list => list.filter(w => w !== gone))
+      await forgetTyping($, gone)
       await keep($)
       await syncStatus($)
     }
@@ -1660,7 +1710,11 @@ export const register: Register = on => {
           onPress={async () => {
             const now = await read($, panes)
             const held = await read($, waiting)
-            for (const [id, doc] of inOrder(now)) if (held.includes(id)) await $.ui.open({ id, title: tabOf(id, doc), columns: DOCK_COLUMNS })
+            for (const [id, doc] of inOrder(now)) {
+              if (!held.includes(id)) continue
+              const opened = await $.ui.open({ id: engineId(id, doc), title: tabOf(id, doc), columns: DOCK_COLUMNS })
+              if (opened.isPlaced && doc.slot) await setAsked($, [doc.slot], true)
+            }
             await update($, waiting, () => [])
             await syncStatus($)
           }}
@@ -1687,10 +1741,9 @@ export const register: Register = on => {
         </Box>
       )
     }
-    const held = await read($, panes)
-    const doc = held[e.requestId]
-    if (!doc) return next(e)
-    const id = e.requestId
+    const found = docAt(await read($, panes), e.requestId)
+    if (!found) return next(e)
+    const [id, doc] = found
     const { Box, Text, Markdown, Button, Input, Link, Code } = $.ui.resolve(e) as any
     const setAnswer = async (key: string, value: string) => {
       await update($, panes, all =>

@@ -67,6 +67,8 @@ export type PaneDoc = {
   /** Per button label: the field keys (or headline texts, for a pick) that
    *  must be filled in before its press is sent. */
   needs?: Record<string, string[]>
+  /** Which of the mod's fixed pane ids this pane is drawn under ("unscroll-<slot>"). */
+  slot?: number
   /** Why the last press was not sent (a needed field was empty); drawn in the pane. */
   refused?: string
 }
