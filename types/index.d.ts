@@ -58,8 +58,6 @@ export type PaneDoc = {
   expanded?: number[]
   /** Which links of the body show their address, by index. */
   links?: number[]
-  /** The action last pressed on this revision; a new `show` clears it. */
-  answered?: string
   /** When this revision was written (ms since the epoch), and the count of the
    *  person's prompts then: the display line says how old the pane is. */
   writtenAt?: number

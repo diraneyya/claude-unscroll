@@ -10,9 +10,9 @@ In a long session the things you come back to scroll away: the draft being revis
 
 A pane can carry questions. A choice is a set of ○/● buttons. A text field is a box you type in. Buttons at the bottom send your answer: one press sends Claude the button's label and every field's value, as if you had typed it. The press is your reply, and your go for exactly what the label says. A button for anything outside the conversation names the action in full ("Send to Sam on Slack"), never "OK".
 
-A pane can also hold short headlines. Press one to open its detail; one marked ↑ also scrolls the chat back to where the point was made (in Claude Code's fullscreen layout). A headline can carry a text you are meant to use elsewhere, such as a prompt to paste, a command or a message, with a **copy** button that puts exactly that text on your clipboard.
+A pane can also hold short headlines. Press one to open its detail; one marked ↑ also scrolls the chat back to where the point was made (in Claude Code's fullscreen layout). A headline can carry a text you are meant to use elsewhere, such as a prompt to paste, a command or a message, with a **copy** button that puts exactly that text on your clipboard. A short one is shown in full without opening the headline, a long one by its first lines.
 
-A button can need a field: "Something else" needs its text box filled in. Pressed with that field empty, it is not sent; the pane says what is missing. One press is sent once: a second press on the same pane is dropped until Claude has answered the first.
+A button can need a field: "Something else" needs its text box filled in. Pressed with that field empty, it is not sent; the pane says what is missing. A press is sent once: the pane leaves the screen at that moment, with what you typed in it. If Claude was still working, your answer waits for the end of its turn, and the pane is not put back meanwhile. Questions of that pane you left open are named to Claude, which puts back only what still stands.
 
 A pane is narrow. A table that does not fit its width is redrawn as one line per row, the first cell in bold and the other cells under their headings.
 
@@ -22,13 +22,14 @@ When a pane has served its purpose, Claude closes it. You can close any pane you
 
 ## The check after each reply
 
-After each of Claude's replies, a small model (Haiku, on the session's own login) reads only that reply, your last message and what is on screen. It answers whether something was missed:
+After each of Claude's replies, a small model (Haiku, on the session's own login) reads only that reply, your last few messages and what is on screen: the panes, which of them you can see, and the open pages. It lists what the reply asks of you or gives you to use and where that stands on screen, and gives each open pane a verdict: keep, reword, drop, or merge into another. The turn is held when it finds:
 - a question to you that is not on screen with a way to answer;
 - something you are meant to use, such as a prompt, a command or a message, that was only referred to;
-- a pane the reply has made out of date.
+- a pane that is answered, pointless, or says what is no longer so;
+- two panes asking the same thing, or a question on a pane you cannot see;
 - a pane left behind: written many turns ago, and holding a time that has passed or a subject the conversation has left.
 
-Claude is told with each of your messages how long ago each pane was written, and how wide and high the pane is. Only then is the turn held once, and Claude fixes the screen without repeating its reply. A check takes one to three seconds and reads a few thousand tokens; it never sends the conversation. `/unscroll checks` lists what it found and held in this session. It does not run when you write from the phone.
+Claude is told with each of your messages how long ago each pane was written, and how wide and high the pane is. The turn is held once at most, and Claude, which knows the whole conversation, judges each point and sets the screen without repeating its reply. A rewording or a missing question counts only when the check quotes the words it rests on and they are really there. A check takes one to three seconds and reads a few thousand tokens; it never sends the conversation. `/unscroll checks` lists what it found and held in this session. It does not run when you write from the phone.
 
 ## Pages
 

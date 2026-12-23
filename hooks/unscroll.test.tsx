@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { fitTables } from './register'
+import { copyPreview, fitTables, verdictOf } from './register'
 
 const pane = (id: string) => ({
   plugin: 'unscroll',
@@ -51,7 +51,7 @@ test('a table that fits is left alone; one that does not becomes a line per row'
   expect(fitTables(code, 20).text).toBe(code)
 })
 
-test('a button that needs a field is stopped while it is empty, and one press is sent once', async ($, on) => {
+test('a button that needs a field is stopped while it is empty; a press is sent and the pane is gone', async ($, on) => {
   const sent: string[] = []
   engine(on, sent)
   const shown: any = await $.tool.call({
@@ -74,9 +74,9 @@ test('a button that needs a field is stopped while it is empty, and one press is
   expect(sent[0]).toMatch(/ask the shop first/)
   expect(await ui.find({ type: 'Text', text: /Not sent/ })).toBeUndefined()
 
-  await ui.press({ key: 'action:1' })
-  await ui.press({ key: 'action:0' })
-  expect(sent.length).toBe(1)
+  // Answered, the pane is gone.
+  expect(await ui.find({ key: 'action:1' })).toBeUndefined()
+  expect(sent[0]).toMatch(/Panes: none/)
   await ui.unmount()
 })
 
@@ -122,4 +122,89 @@ test('panes are drawn under fixed ids, and a freed one is taken again', async ($
   const other = await $.ui.mount(pane('unscroll-2'))
   expect(await other.find({ type: 'Text', text: /Progress/ })).toBeDefined()
   await other.unmount()
+})
+
+test('a pane pressed while the session works is not put back until the answer has arrived', async ($, on) => {
+  const sent: string[] = []
+  engine(on, sent)
+  on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
+  const ask = { id: 'route', title: 'Which route?', markdown: 'v1', headlines: [{ text: 'By train?', options: ['Yes', 'No'] }, { text: 'The address', copy: 'Main Street 1' }], fields: [{ key: 'notes', label: 'Notes', kind: 'text' }], actions: ['Send my answers'] }
+  await $.tool.call({ tool: 'mcp__unscroll__screen', why: 'a', panes: [ask] } as any)
+  const ui = await $.ui.mount(pane('unscroll-1'))
+  await ui.input({ key: 'input:notes', text: 'typed once' })
+  await ui.press({ key: 'action:0' })
+  await ui.unmount()
+  expect(sent[0]).toMatch(/typed once/)
+  expect(sent[0]).toMatch(/Left without a pick: "By train\?"/)
+  expect(sent[0]).toMatch(/It also held "The address" \(a text to copy\)/)
+
+  const early: any = await $.tool.call({ tool: 'mcp__unscroll__screen', why: 'b', panes: [{ ...ask, markdown: 'v2' }] } as any)
+  expect(String(early.result)).toMatch(/not shown: "route"/)
+  expect(String(early.result)).toMatch(/Panes: none/)
+
+  await $.turn.start({ text: sent[0]!, turnId: 't2' } as any)
+  const later: any = await $.tool.call({ tool: 'mcp__unscroll__screen', why: 'c', panes: [{ ...ask, markdown: 'v3' }] } as any)
+  expect(String(later.result)).toMatch(/On screen now: route/)
+  const again = await $.ui.mount(pane('unscroll-1'))
+  await again.press({ key: 'action:0' })
+  await again.unmount()
+  expect(sent.length).toBe(2)
+  expect(sent[1]).not.toMatch(/typed once/)
+})
+
+test('a text to copy is on view with its headline closed, and a change to it or to the buttons alone is drawn', async ($, on) => {
+  engine(on, [])
+  const show = (copy: string, action: string) => $.tool.call({ tool: 'mcp__unscroll__screen', why: 'x', panes: [{ id: 'use', title: 'To use', markdown: '', headlines: [{ text: 'Staging address', copy }], actions: [action] }] } as any)
+  await show('https://staging.example', 'Go')
+  let ui = await $.ui.mount(pane('unscroll-1'))
+  expect(await ui.find({ type: 'Text', text: /staging\.example/ })).toBeDefined()
+  await ui.unmount()
+  await show('https://other.example', 'Go')
+  ui = await $.ui.mount(pane('unscroll-1'))
+  expect(await ui.find({ type: 'Text', text: /other\.example/ })).toBeDefined()
+  await ui.unmount()
+  await show('https://other.example', 'Go now')
+  const listed: any = await $.tool.call({ tool: 'mcp__unscroll__list' } as any)
+  expect(String(listed.result)).toMatch(/revision 3/)
+  await show('https://other.example', 'Go now')
+  expect(String(((await $.tool.call({ tool: 'mcp__unscroll__list' } as any)) as any).result)).toMatch(/revision 3/)
+
+  expect(copyPreview('one\ntwo', 40)).toBe('one\ntwo')
+  expect(copyPreview('a\nb\nc\nd', 40)).toBe('a\nb\nc…')
+  expect(copyPreview('x'.repeat(200), 40).length).toBe(120)
+})
+
+test('the check reads the text to copy and what is visible, judges each pane, and rests while an answer is on its way', async ($, on) => {
+  const sent: string[] = []
+  engine(on, sent)
+  const asked: string[] = []
+  let answer = '{"panes":[{"id":"old","verdict":"drop","why":"Answered in the chat."},{"id":"use","verdict":"keep","why":""}],"needs":[]}'
+  on('model.complete', (_: any, e: any) => { asked.push(String(e.prompt)); return { value: { isAnswered: true, text: answer } } })
+  on('fs.read', () => ({ value: '' }))
+  on('fs.write', () => ({ value: undefined }))
+  on('classic.Stop', () => ({}))
+  await $.tool.call({ tool: 'mcp__unscroll__screen', why: 'x', panes: [{ id: 'old', title: 'Old?', markdown: '', actions: ['Yes'] }, { id: 'use', title: 'To use', markdown: '', headlines: [{ text: 'Command', copy: 'make deploy' }] }] } as any)
+  const stop = () => $.classic.Stop({ last_assistant_message: 'The command is on the pane.', stop_hook_active: false } as any) as any
+  const held = await stop()
+  expect(asked[0]).toMatch(/"textToCopy": "make deploy"/)
+  expect(asked[0]).toMatch(/"visible": "NO: not drawn"/)
+  expect(String(held.block)).toMatch(/- drop: "old"\. Answered in the chat\./)
+  expect(String(held.block)).toMatch(/Still good: "use"/)
+
+  const ui = await $.ui.mount(pane('unscroll-1'))
+  await ui.press({ key: 'action:0' })
+  await ui.unmount()
+  const before = asked.length
+  expect((await stop()).block).toBeUndefined()
+  expect(asked.length).toBe(before)
+
+  const screen = [{ id: 'a', title: 'Build on "v1.7"?' }, { id: 'b', title: 'Other' }]
+  const of = (v: unknown, reply = '') => verdictOf(JSON.stringify(v), screen, reply)
+  expect(of({ panes: [{ id: 'a', verdict: 'keep' }], needs: [] })).toBeUndefined()
+  expect(of({ panes: [{ id: 'gone', verdict: 'drop' }], needs: [] })).toBeUndefined()
+  expect(of({ panes: [{ id: 'a', verdict: 'merge', into: 'b', why: 'Same question.' }], needs: [] })).toBe('- merge into "b": "a". Same question.')
+  expect(of({ panes: [], needs: [{ kind: 'ask', waits: false, where: 'none', quote: 'All done.', put: 'Nothing.' }] }, 'All done.')).toBeUndefined()
+  // A fault that quotes nothing real is no fault.
+  expect(of({ panes: [{ id: 'a', verdict: 'reword', quote: 'build on v2', why: 'x' }], needs: [{ kind: 'ask', where: 'none', quote: 'shall I?', put: 'A button.' }] }, 'All done.')).toBeUndefined()
+  expect(of({ panes: [{ id: 'a', verdict: 'reword', quote: 'Build on "v1.7"', why: 'It is main now.' }], needs: [{ kind: 'ask', where: 'none', quote: 'Shall I run it?', put: 'A button in "a".' }] }, 'Done. Shall I run it?')).toBe('- reword: "a", where it says "Build on "v1.7"". It is main now.\n- missing, for "Shall I run it?": A button in "a".')
 })
